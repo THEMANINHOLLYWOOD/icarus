@@ -29110,18 +29110,22 @@ function m3Update(dt) {
   M3.scene.fog.near = far * 0.42; M3.scene.fog.far = far * 1.02;
   M3.sea.visible = !under || both; M3.sea.position.set(V.x, WATER + (under ? M3.offX : 0), V.z); M3.sea.scale.set(far * 2.6, 1, far * 2.6);
   // him and everyone, at the height they are at (him only on the world he is in; the others on whichever world they are in)
-  const P = player.pos, k = Math.max(2.5, M3.D * 0.016), yaw = player.form === 'human' ? human.group.rotation.y : player.yaw, T = M3.threads.geometry.attributes.position; let n = 0, t = 0;
+  // Everyone on the model is drawn at the size they are (a bird's wings are some twenty metres; a man is under two).
+  // From a long way back that is less than one letter, so there is a floor: never smaller than a mark a fiftieth or so
+  // of the picture high. (They used to be a fifth of the picture however far back the eye stood: a bird bigger than Olympus.)
+  const mD = M3.D, birdSc = K => Math.max(4.2 * K, mD * 0.0041), manSc = Math.max(1.1, mD * 0.0075), beadSc = Math.max(2, mD * 0.011);
+  const P = player.pos, yaw = player.form === 'human' ? human.group.rotation.y : player.yaw, T = M3.threads.geometry.attributes.position; let n = 0, t = 0;
   const meBird = mine && m3Vis(realm, P.x, P.z, true) && player.form === 'phoenix';
   M3.me.visible = mine && m3Vis(realm, P.x, P.z, true) && !meBird;
-  M3.me.position.copy(P); M3.me.rotation.set(0, yaw, 0); M3.me.scale.setScalar(k * 1.5);
+  M3.me.position.copy(P); M3.me.rotation.set(0, yaw, 0); M3.me.scale.setScalar(manSc);
   if (mine && m3Vis(realm, P.x, P.z, true)) { T.setXYZ(t++, P.x, P.y, P.z); T.setXYZ(t++, P.x, reliefH(P.x, P.z), P.z); }
   const now = performance.now(); let nb = 0; M3.trN = 0;
-  if (meBird) m3Bird(nb++, 'me', P.x, P.y, P.z, player.yaw, player.pitch || 0, player.bank || 0, player.speed, k * 2.4, '#ff9a48', player);
+  if (meBird) m3Bird(nb++, 'me', P.x, P.y, P.z, player.yaw, player.pitch || 0, player.bank || 0, player.speed, birdSc(birdK()), '#ff9a48', player);
   for (const Q of NET.peers.values()) { if (n >= 24 && nb >= 49 || !Q.s || now - Q.s.t > 15000 || SHUN.block.has(Q.name)) continue;
     const qr = Q.realm ? 'under' : 'over', off = qr === realm ? 0 : M3.offX; if (typeof Q.realm === 'string' || qr !== realm && !both || !m3Vis(qr, Q.pos.x, Q.pos.z, true)) continue;
     if (Q.form === 'p' && nb < 49) { const sp = Math.hypot(Q.s.vx || 0, Q.s.vy || 0, Q.s.vz || 0), yw = sp > 2 ? Math.atan2(-(Q.s.vx || 0), -(Q.s.vz || 0)) : (Q.yaw ?? Q.yawT ?? 0);
-      m3Bird(nb++, Q.id || Q.name, Q.pos.x, Q.pos.y + off, Q.pos.z, yw, Q.pitch ?? Q.pitchT ?? 0, Q.bank ?? Q.bankT ?? 0, sp, k * 2, Q.css || '#bfe6ff', Q); }
-    else if (n < 24) { _m3m.compose(_m3p.set(Q.pos.x, Q.pos.y + off, Q.pos.z), _m3q, _m3s.setScalar(k * 1.2)); M3.peers.setMatrixAt(n, _m3m); M3.peers.setColorAt(n, _m3c.set(Q.css || '#bfe6ff')); n++; }
+      m3Bird(nb++, Q.id || Q.name, Q.pos.x, Q.pos.y + off, Q.pos.z, yw, Q.pitch ?? Q.pitchT ?? 0, Q.bank ?? Q.bankT ?? 0, sp, birdSc((Q.bk || bigName(Q.name)) * (Q.sm ? SMALL.MIN : 1)), Q.css || '#bfe6ff', Q); }
+    else if (n < 24) { _m3m.compose(_m3p.set(Q.pos.x, Q.pos.y + off, Q.pos.z), _m3q, _m3s.setScalar(beadSc)); M3.peers.setMatrixAt(n, _m3m); M3.peers.setColorAt(n, _m3c.set(Q.css || '#bfe6ff')); n++; }
     T.setXYZ(t++, Q.pos.x, Q.pos.y + off, Q.pos.z); T.setXYZ(t++, Q.pos.x, relOf(qr, Q.pos.x, Q.pos.z) + off, Q.pos.z); }
   M3.peers.count = n; if (n) { M3.peers.instanceMatrix.needsUpdate = true; M3.peers.instanceColor.needsUpdate = true; }
   for (const m of [M3.bB, M3.bL, M3.bR, M3.bT]) { m.count = nb; if (nb) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
