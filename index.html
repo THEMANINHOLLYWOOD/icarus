@@ -13298,7 +13298,7 @@ function sendChat(raw) {
   if (PG.on && /^(skip|next)$/i.test(text)) { pgSkip(); return; }
   if (text[0] !== '/' && mdHeard(text)) return;   // (a fight opening: what he writes is for Ares — see mdHeard)
   if (text[0] !== '/' && dpOn()) { const R = dirParse(text.toLowerCase()); if (R && (R.rich || R.any || R.adj.length && (DIR.s || DIR.next))) { chatLine('', `→ CAMERA · ${text.toUpperCase()}`, 'sys'); dpHear(text, true); return; } }   // (with the camera his, a shot written down is for the camera)
-  if (text[0] !== '/' && (GFLY.on || CZG.on) && state === 'play') { statsWords(text, true); chatLine(heroName, text); airHear(text); return; }   // (with a god beside him, what he writes is for the god: nobody else reads it)
+  if (text[0] !== '/' && (GFLY.on || CZG.on || AEON.talk) && state === 'play') { statsWords(text, true); chatLine(heroName, text); airHear(text); return; }   // (with a god beside him, what he writes is for the god: nobody else reads it)
   statsWords(text, true);
   if (text[0] === '/' && !/^\/(become|be|turn into|shape|shift|transform into)\b/i.test(text) && text.slice(1).trim().split(/\s+/).length > 2) {   // (anything else after a slash is a request, in plain words: the keeper's agent does it for him; for anyone else, the gods)
     const ask = text.slice(1).trim(); if (flyAsk(ask, true)) return; if (MOD.admin) agentAsk(ask); else { chatLine(`${heroName} → THE GODS`, ask, 'dm me'); guideAsk(ask, { auto: true }); } return; }
@@ -26739,13 +26739,13 @@ function heard(text, recorded = false) {
   if (player.mount && words <= 4 && /\b(jump|leap|let go|get off)\b/.test(low)) return gflyLeap();
   if (flyAsk(text, false)) return;   // (how to fly: figure eights, the water, up and then down — said to the bird)
   if (birdHear(low, words)) return;   // (said to the bird)
-  if ((GFLY.on || CZG.on) && state === 'play' && words > 3 && !/^(say|shout|tell (them|everyone|everybody))\b/.test(low)) { airHear(text); return; }   // (more than an order's worth of words, with a god beside him: it is said to the god)
+  if ((GFLY.on || CZG.on || AEON.talk) && state === 'play' && words > 3 && !/^(say|shout|tell (them|everyone|everybody))\b/.test(low)) { airHear(text); return; }   // (more than an order's worth of words, with a god beside him: it is said to the god)
   if (voiceDo(low, words, text)) return;   // an order: something to do, somewhere to go, something to show
   if (state === 'play' && !player.cine) { const sw = shiftWord(low, words); if (sw) return shapeshift(sw); }   // "become a whale"
   if (state === 'play' && words <= 3 && /\b(camera|photo|picture)\b/.test(low)) return openPhoto();
   if (state === 'photo') { if (/\b(back|camera|done)\b/.test(low)) closePhoto(); else if (/\b(take|keep|save|shoot)\b/.test(low)) snapPhoto(); return; }
   if (state === 'play' && cmd && words <= 3 && !player.cine) return voiceCommand(cmd);
-  if (state === 'play' && (GFLY.on || CZG.on) && !/^(say|shout|tell (them|everyone|everybody))\b/.test(low)) { airHear(text); return; }
+  if (state === 'play' && (GFLY.on || CZG.on || AEON.talk) && !/^(say|shout|tell (them|everyone|everybody))\b/.test(low)) { airHear(text); return; }
   if (state === 'play' && GODM.on && !/^(say|shout|tell (them|everyone|everybody|him|her))\b/.test(low)) { guideAsk(text, { auto: true }); return; }   // (the god in him is flown by his voice: what is not an order the game knows is Gaia's to answer, and to do)
   if (state === 'play') { spoke(text); chatSay(text); }   // anything else he says, he has said out loud: whoever is near has heard it, and everyone can read it
 }
@@ -34361,7 +34361,7 @@ function hermesSays(lines) {
   g.history.push({ role: 'god', text: L.join(' ') }); say(L.map(text => ({ text, voice: g.id, title: g.name })), g.name, true); for (const t of L) chatLine(g.name.toUpperCase(), t, 'god');
 }
 // anything he says while a god is flying with him is said to the god, and to nobody else
-function airHear(text) { if (CZG.on) { czgSay(text); return true; } if (!GFLY.on) return false; airSay(text); return true; }   // (and out in space the first time, his own god: see czgSay)
+function airHear(text) { if (CZG.on) { czgSay(text); return true; } if (!GFLY.on) { if (AEON.talk) { aeonSay(text); return true; } return false; } airSay(text); return true; }   // (and out in space the first time, his own god: see czgSay)
 function tourStart() {
   const g = godById.hermes; if (!g || GFLY.on || realm !== 'over' || player.form !== 'phoenix') return false;
   flags.toured = true; saveSoon();
@@ -39470,8 +39470,15 @@ function areaFc(P, t) {
 //    swept wings, a few streamers) and every movement of them is a slow wave in the vertex shader: a wingbeat takes ten
 //    seconds and runs out along the wing from the shoulder, and the streamers follow. Their colours are their god's, with
 //    stars in them; by night they are their own light.
-//    Where they are comes off the shared clock (aeonPath: a wide round of Olympus with a smaller one turning on it), so
-//    everyone sees the same bird over the same hill. One that is past the end of the picture is drawn nearer and smaller
+//    (Three times that now, AEON_BIG: four kilometres and more across.) And they fly: each goes round Olympus at a couple
+//    of hundred metres a second, banking through one turn into the next, and every minute or two it folds down out of the
+//    high air in a long stoop over the open country, passes low, and beats its way back up, the wings working hard on the
+//    climb and held still on the way down.
+//    Where they are comes off the shared clock (aeonPath: a wide round of Olympus with smaller ones turning on it), so
+//    everyone sees the same bird over the same hill.
+//    Whoever flies up into the air round one is carried with it (aeonAir): beside its body he keeps its pace without
+//    trying, and can fly about it as if it stood still. Up by its head, it can be talked to: it is its god, and answers
+//    as that god does anywhere else (aeonSay). One that is past the end of the picture is drawn nearer and smaller
 //    in proportion, so it is still there on the horizon. Now and then one leaves its round and crosses the sky over
 //    whoever is playing (aeonVisit): the first time he flies, it is his own god's. Out in space they go round the globe
 //    below the rings, bigger again (aeonCosmos).
@@ -39493,19 +39500,20 @@ const AEON_K = {
   hermes: { S: 540, beat: 7, amp: 0.44, wx: '', r: 1400, v: 1.5, say: 'QUICKER THAN THE REST' },
   dionysus: { S: 600, beat: 10.5, amp: 0.4, wx: '', r: 1500, say: 'VINE LEAVES FALL FROM HIM' },
   hades: { S: 780, beat: 14, amp: 0.36, wx: 'grey', r: 1900, say: 'THE DEAD FLY UP TO HIM', hex: ['#4a5cff', '#b8d0ff', '#8a5cff', '#06061a'] } };
-const AEON = { list: [], sp: null, geo: null, uT: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uHaze: { value: new THREE.Color() }, uNight: { value: 0 }, uFar: { value: 11000 },
+const AEON_BIG = 3;
+const AEON = { airK: 0, air: null, airL: new THREE.Vector3(), airTold: false, talk: null, card: false, outT: 0, list: [], sp: null, geo: null, uT: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uHaze: { value: new THREE.Color() }, uNight: { value: 0 }, uFar: { value: 11000 },
   visit: null, nextT: 150, bolt: null, boltT: [0, 0], boltN: 0, dome: null, wr: null, gy: WATER, gyT: 0, thruT: 0, seen: 0 };
-const AEON_VS = `attribute float aS, aK, aD, aC; uniform float uTime, uBeat, uPh, uAmp; varying float vS, vK, vD, vC; varying vec3 vW;
+const AEON_VS = `attribute float aS, aK, aD, aC; uniform float uTime, uBeat, uPh, uAmp, uPow; varying float vS, vK, vD, vC; varying vec3 vW;
   float wa(float s, float t, float A){ return A * sin(t - 1.3 * s) * (0.28 + 0.72 * s) + 0.1; }   // (how far up the wing is at each point along it: the stroke runs out from the shoulder)
   void main(){
     vec3 p = position; float t = uTime * 6.2831853 / uBeat + uPh;
-    float A = uAmp * (0.6 + 0.4 * smoothstep(-0.3, 0.5, sin(uTime * 0.043 + uPh * 2.0)));   // (some of the time it only glides)
+    float A = uAmp * (0.6 + 0.4 * smoothstep(-0.3, 0.5, sin(uTime * 0.043 + uPh * 2.0))) * uPow;   // (some of the time it only glides; uPow: how hard it is working, see aeonPose)
     if (aK > 2.5) { p.y += 0.02 * aS * aS * sin(t * 1.7 - 3.0 * aS + aD); }
     else if (aK > 1.5) { float s = aS, ph = aD * 1.3;
       p.y += (0.1 * s * s + 0.015 * s) * sin(t * 1.7 - 4.6 * s + ph) - 0.05 * s * s;
       p.x += 0.045 * s * s * sin(t * 1.15 - 3.2 * s + ph * 1.9); }
-    else if (aK > 0.5) { float s = aS, span = abs(position.x) - 0.05, a = mix(wa(s * 0.5, t, A), wa(s, t, A), 0.45);
-      p.x = aD * (0.05 + span * cos(a)); p.y += span * sin(a);
+    else if (aK > 0.5) { float s = aS, span = abs(position.x) - 0.05, a = mix(wa(s * 0.5, t, A), wa(s, t, A), 0.45) + (1.0 - uPow) * 0.16 * s;   // (held a little up, in a shallow V, when it is not beating)
+      p.x = aD * (0.05 + span * cos(a)); p.y += span * sin(a); p.z += (1.0 - uPow) * 0.2 * s * s;   // (and swept back, the faster it is coming down)
       p.y += (aC - 0.35) * 0.1 * (1.0 - 0.6 * s) * cos(t - 1.3 * s) * A * 1.5;   // (the trailing edge comes after the leading: the wing twists through the stroke)
       p.z += 0.08 * s * s * sin(t - 2.0) * A; }
     else p.y += 0.012 * (1.0 - aS) * sin(t + 1.0);
@@ -39558,33 +39566,39 @@ function aeonGeo() {
 function aeonMat(A, space) {
   const E = AEON, P = A.pal;
   return new THREE.ShaderMaterial({ side: THREE.DoubleSide, fog: false, vertexShader: AEON_VS, fragmentShader: AEON_FS, uniforms: {
-    uTime: E.uT, uBeat: { value: A.K.beat }, uPh: { value: A.i * 1.7 }, uAmp: { value: A.K.amp }, uA: { value: P[0] }, uB: { value: P[1] }, uC: { value: P[2] }, uDp: { value: P[3] },
+    uTime: E.uT, uBeat: { value: A.K.beat * 0.8 }, uPh: { value: A.i * 1.7 }, uAmp: { value: A.K.amp }, uPow: A.uPow, uA: { value: P[0] }, uB: { value: P[1] }, uC: { value: P[2] }, uDp: { value: P[3] },
     uSun: space ? { value: CZ_SUN } : E.uSun, uHaze: E.uHaze, uNight: space ? { value: 1 } : E.uNight, uHazeK: { value: space ? 0 : 0.55 }, uFlash: { value: 0 }, uVis: { value: 1 }, uFar: E.uFar } });
 }
 function aeonInit() {
   const E = AEON; if (E.list.length) return; E.geo = aeonGeo();
   Object.keys(AEON_K).forEach((id, i) => { const K = AEON_K[id], r = mulberry32(9001 + i * 77), hex = K.hex || HB_HEX[id], R1 = 2200 + r() * 7800;
-    const A = { id, i, K, S: K.S, name: id.toUpperCase(), pal: hex.map(h => new THREE.Color(h)), mote: col3(hex[0]), pos: new THREE.Vector3(), q: new THREE.Quaternion(), vis: 1, flash: 0, cd: 2 + r() * 4, mT: 0, toldT: -1e9, wxq: null, bloomT: 0, d: 1e9,
-      R1, w1: (r() < 0.5 ? -1 : 1) * (55 + r() * 35) * (K.v || 1) / R1, p1: r() * 6.283, R2: R1 * (0.18 + r() * 0.12), w2k: 1.8 + r() * 0.6, p2: r() * 6.283, y0: 2900 + r() * 450, ya: 250 + r() * 350, p3: r() * 6.283 };
+    const A = { id, i, K, S: K.S * AEON_BIG, r: K.r * 1.8, name: id.toUpperCase(), pal: hex.map(h => new THREE.Color(h)), mote: col3(hex[0]), pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), uPow: { value: 1 }, vis: 1, flash: 0, cd: 2 + r() * 4, mT: 0, toldT: -1e9, greetT: -1e9, wxq: null, bloomT: 0, d: 1e9,
+      R1: R1 * 1.6 + 1200, w1: 0, p1: r() * 6.283, R2: 0, w2k: 1.8 + r() * 0.6, p2: r() * 6.283, y0: SKY_LIMIT - 640 + r() * 330, ya: 120 + r() * 130, p3: r() * 6.283 };   // (its height: in the top of the air he can fly in himself, so it can be flown up to; over the mountain it goes higher, see aeonPath)
+    { const V0 = (190 + r() * 110) * (K.v ? 1.25 : 1), sg = r() < 0.5 ? -1 : 1; A.w1 = sg * V0 / A.R1; A.R2 = A.R1 * (0.1 + r() * 0.06); A.R3 = A.R1 * 0.02; A.p4 = r() * 6.283;   // (its speed over the ground; and a third, small turn on the other two: the weave it flies)
+      A.swT = 95 + r() * 55; A.sw0 = r() * 150; A.yLo = SKY_LIMIT - 1480 + r() * 300; }   // (how often it stoops, when, and how low it passes)
     A.mat = aeonMat(A, false); A.mesh = new THREE.Mesh(E.geo, A.mat); A.mesh.frustumCulled = false; A.mesh.visible = false; scene.add(A.mesh); E.list.push(A); });
   E.bolt = makeRibbons(2, 16); E.bolt.mesh.material.fog = false;   // (seen from kilometres off: the haze does not take it)
 }
 // where one is on its round at a moment of the shared clock: a wide circle about Olympus with a smaller one turning on it
 // (never so much smaller-and-faster that it stops and doubles back), rising and sinking, and higher where it goes by the mountain
 function aeonPath(A, t, o) {
-  const a = A.p1 + t * A.w1, b = A.p2 + t * A.w1 * A.w2k;
-  o.x = MOUNT.x + A.R1 * Math.cos(a) + A.R2 * Math.cos(b); o.z = MOUNT.z + A.R1 * Math.sin(a) + A.R2 * Math.sin(b);
-  o.y = A.y0 + A.ya * Math.sin(A.p3 + t * A.w1 * 1.9) + 420 * smoothstep(3600, 1400, Math.hypot(o.x - MOUNT.x, o.z - MOUNT.z));
+  const a = A.p1 + t * A.w1, b = A.p2 + t * A.w1 * A.w2k, c = A.p4 + t * A.w1 * A.w2k * 2.7;
+  o.x = MOUNT.x + A.R1 * Math.cos(a) + A.R2 * Math.cos(b) + A.R3 * Math.cos(c); o.z = MOUNT.z + A.R1 * Math.sin(a) + A.R2 * Math.sin(b) + A.R3 * Math.sin(c);
+  const dm = Math.hypot(o.x - MOUNT.x, o.z - MOUNT.z), hi = A.y0 + A.ya * Math.sin(A.p3 + t * A.w1 * 1.9) + 1500 * smoothstep(6200, 2600, dm);
+  // the stoop: down over a sixth of its time, low for a tenth, and up again; never near the mountain
+  const u = (((t + A.sw0) / A.swT) % 1 + 1) % 1, sw = smoothstep(0, 0.17, u) * smoothstep(0.45, 0.28, u) * smoothstep(3600, 7200, dm);
+  o.y = lerp(hi, A.yLo, sw);
   return o;
 }
 const _gbE = new THREE.Euler(0, 0, 0, 'YXZ'), _gbA = new THREE.Vector3(), _gbB = new THREE.Vector3(), _gbC = new THREE.Vector3();
 // the one that has come over to him: a wide figure of eight laid on his sky, its crossing right over his head (twice in
 // the two and a half minutes it stays), the whole figure going with him as he flies
-function aeonLoop(V, t, o) { const a = 6.283 / 150 * (t + 15), x = 2600 * Math.cos(a), z = -1560 * Math.sin(2 * a); o.x = V.cx + V.fx * x - V.fz * z; o.z = V.cz + V.fz * x + V.fx * z; o.y = V.y + 110 * Math.sin(t * 0.06); return o; }
+function aeonLoop(V, t, o) { const a = 6.283 / 150 * (t + 15), x = 4400 * Math.cos(a), z = -2600 * Math.sin(2 * a); o.x = V.cx + V.fx * x - V.fz * z; o.z = V.cz + V.fz * x + V.fx * z; o.y = V.y + 110 * Math.sin(t * 0.06); return o; }
 function aeonPose(A, tc) {
   const V = AEON.visit, vis = V && V.A === A && V.sw, t = vis ? V.t : tc, F = vis ? (u, o) => aeonLoop(V, u, o) : (u, o) => aeonPath(A, u, o);
   F(t - 0.6, _gbA); F(t + 0.6, _gbB); F(t, A.pos);
   const vx = _gbB.x - _gbA.x, vy = _gbB.y - _gbA.y, vz = _gbB.z - _gbA.z;
+  A.vel.set(vx / 1.2, vy / 1.2, vz / 1.2); A.uPow.value = lerp(A.uPow.value, clamp(0.72 + vy / 1.2 / 70, 0.12, 1.3), 0.02);   // (how fast it is going, and which way; and its wings: hard at it going up, all but still coming down)
   F(t - 4, _gbA); F(t - 2.8, _gbC); const h0 = Math.atan2(-(_gbC.x - _gbA.x), -(_gbC.z - _gbA.z));
   F(t + 2.8, _gbA); F(t + 4, _gbC); const h1 = Math.atan2(-(_gbC.x - _gbA.x), -(_gbC.z - _gbA.z));
   const dh = Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0));   // (it leans into the turn it is making)
@@ -39595,9 +39609,9 @@ function aeonVisit(id, first = false) {
   const E = AEON; aeonInit(); if (E.visit || realm !== 'over' || PL.on || COSMOS.on) return false;
   const A = E.list.find(a => a.id === id) || E.list[0], p = player;
   camera.getWorldDirection(_gbA); let fx = _gbA.x, fz = _gbA.z; const l = Math.hypot(fx, fz); if (l < 0.05) { fx = -Math.sin(p.yaw); fz = -Math.cos(p.yaw); } else { fx /= l; fz /= l; }
-  const V = E.visit = { A, t: 0, T: 150, sw: false, told: false, first, y: 0, y0: clamp(p.pos.y + 1000, 1400, 3250), yT: 0, cx: p.pos.x, cz: p.pos.z, fx, fz };
+  const V = E.visit = { A, t: 0, T: 150, sw: false, told: false, first, y: 0, y0: clamp(p.pos.y + 620, 1500, 3300), yT: 0, cx: p.pos.x, cz: p.pos.z, fx, fz };
   let top = 0; for (let i = 0; i < 16; i++) { aeonLoop(V, i * 9.4, _gbC); top = Math.max(top, terrainAt(_gbC.x, _gbC.z)); }   // (over whatever stands in its way)
-  V.y = V.yW = Math.max(V.y0, top + 560);
+  V.y = V.yW = Math.max(V.y0, top + 950);
   return true;
 }
 function aeonVisitStep(dt) {
@@ -39613,11 +39627,11 @@ function aeonVisitStep(dt) {
   const A = V.A;
   if (!V.sw) { A.vis = A.d > 9000 ? 0 : Math.max(0, A.vis - dt / 2.2); if (A.vis <= 0) V.sw = true; return; }   // (it goes out where it was, and comes in over him)
   V.t += dt; { const p = player.pos, k = damp(0.25, dt); V.cx = lerp(V.cx, p.x, k); V.cz = lerp(V.cz, p.z, k); }
-  if ((V.yT -= dt) < 0) { V.yT = 1.5; aeonLoop(V, V.t + 8, _gbC); V.yW = Math.max(V.y0, terrainAt(_gbC.x, _gbC.z) + 560); } V.y = lerp(V.y, V.yW, damp(0.4, dt));
+  if ((V.yT -= dt) < 0) { V.yT = 1.5; aeonLoop(V, V.t + 8, _gbC); V.yW = Math.max(V.y0, terrainAt(_gbC.x, _gbC.z) + 950); } V.y = lerp(V.y, V.yW, damp(0.4, dt));
   if (V.t < V.T) A.vis = Math.min(1, A.vis + dt / 5);
   else { A.vis = Math.max(0, A.vis - dt / 4); if (A.vis <= 0) { E.visit = null; return; } }
   if (!V.told && V.t > 3 && play) { V.told = true; toast(`LOOK UP · THE GREAT BIRD OF ${A.name}`); A.toldT = time;
-    if (V.first) witness(`looked up on his first flight and saw the great bird of ${cap(A.id)}, a kilometre across, go over the whole sky above him`, true); }
+    if (V.first) witness(`looked up on his first flight and saw the great bird of ${cap(A.id)}, four kilometres across, go over the whole sky above him`, true); }
 }
 // lightning out of Zeus's bird itself, from its breast to the ground under it
 function aeonBolt(A, big) {
@@ -39651,10 +39665,10 @@ function aeonWraiths() {
 }
 // what one of them does to the world under it (d: how far the eye is from it)
 function aeonPower(A, dt) {
-  const E = AEON, p = player, K = A.K, play = state === 'play', hd = Math.hypot(A.pos.x - p.pos.x, A.pos.z - p.pos.z), k = A.vis > 0.5 ? smoothstep(K.r, K.r * 0.35, hd) : 0, here = A.vis > 0.5 && A.d < 9000;
+  const E = AEON, p = player, K = A.K, play = state === 'play', hd = Math.hypot(A.pos.x - p.pos.x, A.pos.z - p.pos.z), k = A.vis > 0.5 ? smoothstep(A.r, A.r * 0.35, hd) : 0, here = A.vis > 0.5 && A.d < 9000;
   // the weather it carries: a place in the sky that goes where it goes
   if (K.wx && A.vis > 0.5 && hd < 9000) {
-    if (!A.wxq || !WX.god.includes(A.wxq)) { A.wxq = { x: 0, z: 0, r: K.r, kind: K.wx, t0: time, until: 0 }; WX.god.push(A.wxq); }
+    if (!A.wxq || !WX.god.includes(A.wxq)) { A.wxq = { x: 0, z: 0, r: A.r, kind: K.wx, t0: time, until: 0 }; WX.god.push(A.wxq); }
     A.wxq.x = A.pos.x; A.wxq.z = A.pos.z; A.wxq.until = time + 12;
   }
   // its colour coming down through the air round him, and its name, once as it comes over
@@ -39669,13 +39683,13 @@ function aeonPower(A, dt) {
     if (here && hd < 6500 && (A.cd -= dt) <= 0) { A.cd = lerp(0.9, 3.6, smoothstep(1500, 6000, hd)) * (0.6 + Math.random() * 0.9); if (state !== 'title' && state !== 'loading') aeonBolt(A, 0.5 + Math.random() * 0.5); else A.flash = 1; }
   } else if (A.id === 'poseidon') {
     const D = E.dome ||= aeonDome(); D.visible = here;
-    if (here) { D.position.set(A.pos.x, WATER - 0.6, A.pos.z); D.scale.set(1500, 150 * A.vis * (0.88 + 0.12 * Math.sin(time * 0.3)), 1500); D.rotation.y = time * 0.015;
+    if (here) { D.position.set(A.pos.x, WATER - 0.6, A.pos.z); D.scale.set(2600, 190 * A.vis * (0.88 + 0.12 * Math.sin(time * 0.3)), 2600); D.rotation.y = time * 0.015;
       if (play && hd < 4500 && (A.cd -= dt) <= 0) { A.cd = 5 + Math.random() * 6; const x = A.pos.x + rnd(800), z = A.pos.z + rnd(800); if (height(x, z) < WATER - 6) tsunami(x, z, 0.9 + Math.random() * 0.9); } }
   } else if (A.id === 'hades') {
     const W = E.wr ||= aeonWraiths(); W.m.visible = here;
     if (here) {
       if ((E.gyT -= dt) < 0) { E.gyT = 0.7; E.gyW = Math.max(terrainAt(A.pos.x, A.pos.z), WATER); } E.gy = lerp(E.gy, E.gyW, damp(0.8, dt));
-      for (let i = 0; i < W.P.length; i++) { const w = W.P[i], u = (time / w.T + w.ph) % 1, ang = w.a0 + u * w.tw * 6.283, rr = w.r0 * Math.pow(1 - u, 0.8) + 100 + 50 * Math.sin(u * 19 + i), dir = Math.sign(w.tw);
+      for (let i = 0; i < W.P.length; i++) { const w = W.P[i], u = (time / w.T + w.ph) % 1, ang = w.a0 + u * w.tw * 6.283, rr = w.r0 * 1.7 * Math.pow(1 - u, 0.8) + 100 + 50 * Math.sin(u * 19 + i), dir = Math.sign(w.tw);
         const sc = w.sz * smoothstep(0, 0.05, u) * smoothstep(1, 0.92, u) * A.vis;
         _p.set(A.pos.x + Math.cos(ang) * rr, lerp(E.gy, A.pos.y - 50, Math.pow(u, 0.72)), A.pos.z + Math.sin(ang) * rr);
         _gbE.set(0.45, Math.atan2(Math.sin(ang) * dir, -Math.cos(ang) * dir), Math.sin(time * 2 + i) * 0.4); _q.setFromEuler(_gbE);
@@ -39709,14 +39723,64 @@ function updateAeons(dt) {
     A.mesh.visible = A.vis > 0.01; A.mat.uniforms.uVis.value = A.vis;
     aeonPower(A, dt);
   }
+  aeonAir(dt);
   for (let k = 0; k < 2; k++) { if (E.boltT[k] > 0) { E.boltT[k] -= dt / Math.max(timeK, 0.05); const f = Math.max(0, E.boltT[k] / 0.3) * (Math.random() < 0.8 ? 1 : 0.3); E.bolt.write(k, 11, 3.2 * f, 3.6 * f, 5.2 * f, true); if (E.boltT[k] <= 0) E.bolt.clear(k); } else E.bolt.write(k, 0, 0, 0, 0, true); }
   E.bolt.commit();
+}
+// ── In the air of one. Round its body, out to its wingtips and a few hundred metres over and under it, the air goes with
+//    the bird: whoever flies into it is carried along at the bird's own pace (more the deeper in he is), so a phoenix a
+//    two-hundredth of its size can come up beside it, fly along its wing, go round its head, and stay. He leaves by flying
+//    out. Up by the head he is in earshot, and it is its god: what he says there is said to that god, who answers.
+function aeonAir(dt) {
+  const E = AEON, p = player, ok = state === 'play' && realm === 'over' && p.form === 'phoenix' && !p.perch && !p.perchGo && !p.cine && !p.takeoff && !p.sub && !p.mount && !MATCH.phase && !LIVE.on && !PL.on;
+  let best = null, bk = 0;
+  if (ok) for (const A of E.list) { if (A.vis < 0.9 || A.pos.distanceToSquared(p.pos) > (A.S * 2.4) ** 2) continue;   // (how far he is from it: not the eye, which may be anywhere)
+    _gbA.copy(p.pos).sub(A.pos).applyQuaternion(_q.copy(A.q).invert()).divideScalar(A.S);
+    const k = smoothstep(1.08, 0.82, Math.abs(_gbA.x)) * smoothstep(-0.95, -0.7, _gbA.z) * smoothstep(1.3, 0.9, _gbA.z) * smoothstep(0.2, 0.1, Math.abs(_gbA.y)) * (A === E.air ? 1.6 : 1); if (k > bk) { bk = k; best = A; E.airL.copy(_gbA); } }   // (whichever he is with keeps him, when two of them cross)
+  bk = Math.min(1, bk);
+  E.airK = lerp(E.airK, bk, damp(bk > E.airK ? 1.1 : 2.2, dt)); if (best) E.air = best; else if (E.airK < 0.01) E.air = null;
+  const A = E.air;
+  if (A && ok && E.airK > 0.005) { p.pos.addScaledVector(A.vel, dt * E.airK);
+    if (!E.airTold && E.airK > 0.5) { E.airTold = true; toast(`IN THE AIR OF THE GREAT BIRD OF ${A.name} · IT CARRIES YOU WITH IT`); witness(`flew up beside the great bird of ${cap(A.id)} and was carried along in its air`, true); } }
+  // by its head: in earshot
+  const g = A ? godById[A.id] : null, near = !!(best && g && E.airK > 0.5 && !GFLY.on && !CZG.on && Math.hypot(E.airL.x, (E.airL.y - 0.03) * 2.2, E.airL.z + 0.42) < 0.45);
+  if (near) { E.outT = 0; if (!E.talk || E.talk.A !== A) { E.talk = { A, g, busy: false, pend: '', last: time }; 
+      if (time - A.greetT > 240) { A.greetT = time; aeonSay('', { aside: `He has flown all the way up beside the head of your great bird, the one four kilometres from wingtip to wingtip that goes round Olympus with your weather under it, and he is keeping pace with your eye. You are that bird. Say something to him, short, as yourself.` }); } }
+    if (!E.card) { E.card = true; const N = A.name; keyCard(TOUCH ? '' : 'T', TOUCH ? `TALK TO THE GREAT BIRD OF ${N} · OUT LOUD, OR R · CHAT IN THE MENU` : `TALK TO THE GREAT BIRD OF ${N} · OUT LOUD, OR T TO TYPE`); } }
+  else if (E.talk && (E.outT += dt) > 5 || E.talk && (!ok || !E.air)) { E.talk = null; }
+  if (!near && E.card && (!E.talk || E.outT > 1.5)) { E.card = false; keyCard('', ''); }
+}
+// what he says to it up there, and what it says back: the god's own mind and memory, as on the ground or wing to wing
+async function aeonSay(text, o = {}) {
+  const T = AEON.talk; if (!T || !T.g) return false; const g = T.g;
+  if (T.busy) { if (text && !o.aside) T.pend = (T.pend ? T.pend + ' ' : '') + text; return true; }
+  text = String(text || '').slice(0, 600);
+  if (text) { g.history.push({ role: 'mortal', text }); statsTalk(g.id, 'me', text); if (MANNERS.test(text)) g.thanked = true; }
+  else g.history.push({ role: 'mortal', text: `(${o.aside || 'He is still flying beside the head of your great bird and has said nothing for a while.'})` });
+  T.busy = true; T.last = time; let j = {};
+  try {
+    const r = await fetch('/api/god', { method: 'POST', headers: authH({ 'Content-Type': 'application/json' }), signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({ god: g.id, code: WORLD.code, form: 'phoenix', air: 'with', stage: g.history.filter(m => m.role === 'god').length, messages: g.history.slice(-40),
+        gossip: story.gossip.filter(x => x.god !== g.id).slice(-30), met: [...story.met, ...story.known], perks: Object.keys(perks).filter(k => perks[k]), time: dayName(), storm: storm > 0.3, name: heroName !== 'ICARUS' ? heroName : '',
+        tone: text ? toneNow(text) : '', houses: myHouses(), favor: g.favor | 0, self: (story.self || []).slice(-14), rank: rankOf(),
+        witness: { deaths: flags.deaths, crashes: stats.crashes, perfect: stats.perfect, events: story.events.slice(-12).map(e => `${ago(e.t)}: he ${e.text}`) } }) });
+    j = await r.json().catch(() => ({}));
+  } catch {}
+  T.busy = false; if (AEON.talk !== T) return true;
+  const said = typeof j.text === 'string' ? j.text : '';
+  if (said) { g.history.push({ role: 'god', text: said }); statsTalk(g.id, 'god', said); meet(g); reveal(g);
+    say([{ text: clean(said), voice: g.id, title: g.name }], g.name, true); chatLine(g.name.toUpperCase(), clean(said), 'god'); }
+  else if (text) toast(`THE GREAT BIRD OF ${T.A.name} DOES NOT ANSWER`);
+  if (j.mood) { g.mood = j.mood; g.favor = clamp((g.favor | 0) + ({ warm: 1, amused: 1, proud: 2, curious: 0, bored: -1, hurt: -1, annoyed: -1, angry: -2 }[j.mood] || 0), -6, 6); }
+  if (typeof j.learned === 'string' && j.learned.trim()) learnSelf(j.learned);
+  if (T.pend && AEON.talk === T) { const q = T.pend; T.pend = ''; aeonSay(q); }
+  return true;
 }
 // and out in the dark: each on its own way round the globe, under the rings, its belly to the world
 function aeonCosmos(dt) {
   const E = AEON, C = COSMOS; aeonInit(); E.uT.value = time;
   if (!E.sp) E.sp = E.list.map((A, i) => { const r = mulberry32(5200 + i * 31), mat = aeonMat(A, true), m = new THREE.Mesh(E.geo, mat); m.frustumCulled = false; C.scene.add(m);
-    return { A, m, mat, S: A.S * 4.2, pos: new THREE.Vector3(), o: czOrbitOf(CZ_RG * (1.2 + i * 0.019), (r() - 0.5) * 2.4, r() * 6.283, r() * 6.283, (r() < 0.5 ? -1 : 1) * 6.283 / (420 + r() * 330)) }; });
+    return { A, m, mat, S: A.K.S * 4.2, pos: new THREE.Vector3(), o: czOrbitOf(CZ_RG * (1.2 + i * 0.019), (r() - 0.5) * 2.4, r() * 6.283, r() * 6.283, (r() < 0.5 ? -1 : 1) * 6.283 / (420 + r() * 330)) }; });
   const t = Date.now() / 1000;
   for (const B of E.sp) { const O = B.o, a = O.ph + t * O.w, ca = Math.cos(a), sa = Math.sin(a);
     B.pos.copy(O.e1).multiplyScalar(ca * O.r).addScaledVector(O.e2, sa * O.r);
@@ -43435,7 +43499,7 @@ setTimeout(() => xoHold(() => {
   state = 'title';
   titleStart();
   warmPrograms();
-  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window.__icarus = { keyCard, toast, AEON, AEON_K, aeonBolt, cosmosEnter, aeonVisit, aeonPath, aeonInit, updateAeons, aeonCosmos, PAL, palGround, palHit, palIn, TRK, palTrinket, palTrinketNear, PAL_TRINKETS, palLift, palPadNear, palLife, PRUN, palSleep, palBedNear, palStationNear, palGame, updatePalace, mapCross, czGo, cosmosMap, COSMOS, HY, mapCv: typeof mapCv !== 'undefined' ? mapCv : null, OSTAR, SANCT, TABLE, ostarAt, ostarGive, gotOly, pillarLight, perchLook, ROCK, ROCKK, rockSpot, rockFixed, rockFront, rockMake, rockBreak, mineSwing, gotMine, DROP, dropAdd, GATHER, gatherAct, errandNear, axeCheck, axeHeph, atForge, RECIPES, CRAFT, craftRows, craftRowDo, craftMake, bldList, invHas, DREAM, dreamSkip, topAt, surfAt, structHit, roostFind, dir3, MOUSE, turnForm, turnMan, turnBird, wingsOut, armsOut, TURNC, updatePerch, get camYaw() { return camYaw; }, get time() { return time; }, agBuild, agWeb, agReach, agSpans, agWool, agStill, agNear, AGM, agmRocks, agmIgnite, agmGround, agmPieces, agmBurnAt, agDeck, agmAct, FSH, fshTo, fshOn, fshNow, fshK, fshHeard, fshCpu, fbCpuHit, cpuPractice, MO, MODES, MOV, GP, SD, sdAtk, sdAlt, sdDo, sdEnd, CF, cfAt, cfBase, cfDo, cfHas, LG, lgPass, TR, trKey, LD, ldStep, ldCell: (x, z) => gpCell(x, z), gpAt, ldPct, kingZone, kingIn, tagPass, tagBurn, zbTurn, psSnap, psDo, jgSet, jgHit, moKey, moList, moCall, moStart, moWin, moKO, moRevive, moSay, moGot, moStep, moBoard, moBest, hgTake, hgY, svAdd, FB, fbFire, fbWind, fbSteer, fbMake, fbBlow, fbHeard, gotFb, teamOf, sameSide, INKW, MD, mdShotAt, mdEval, mdHeard, mdReady, mdCamOn, ARES_L, PW, matchSlot, mdK, xrayStep, HL, UVOLC, hadesWhere, hlWhat, hadesLand, underBase, lavaLight, REEF, SEALOOK, SEAK, reefK, reefSite, agentsMenu, AGW, landable, apClear, DIR, dirAdjust, dirAuto, dirFind, dirParse, dirPlace, dirPose, dirSay, dirStart, dpAnswer, qlGo, qlWhere, qlActive, qlTracked, FLIP, flipTo, flyAsk, flyLocal, flyCompile, flyRun, WRE, wreathFound, wreathPass, gotWreath, DECREE, decree, gotDecree, decreeDo, keeperAct, regReport, regNote, REG, RWAVE, waveAdd, waveTarget, waveRaise, gotWave, proWaveWarn, PRO_C, CHUNK, INV, FELL, CHOP, PLANT, BLD, PIECES, FORGE, treeFront, chopSwing, chopHit, fellStart, plantHere, plantAdd, bagShow, bldMode, bldPlace, bldTake, bldAim, pieceWhy, gotBld, gotFell, axeBegin, axeGot, axeForge, axeObj, invSave, invLoad, XF, NOTE, hushed, gotXf, xfOffer, xfAnswer, xfKey, xfEnd, xfStop, xfName, xfKind, xfShort, xfSdpOk, xfTrim, xfKnown, xfWho, xfTarget, xfCant, xfGone, xfShun, xfRekey, xfChoose, xfConfirm, xfNoteCmd, xfFileCmd, xfFilesCmd, xfList, xfSave, xfForget, xfRecStart, xfRecEnd, xfPack, xfPlay, xfNoteStop, xfWav, muEnc, muDec, xfCardDraw, xfAllOff, vcTrack, courierRelease, dropPeer, quiet, flood, shardShift, updatePart, NPCS, NPC_N, npcWho, npcHandle, npcStyle, npcCtx, npcThem, npcSees, npcAsk, npcAt, npcOn, npcHost, npcNoticed, npcHeard, npcSay, npcDm, updateNpcs, symSeal, symOpen, eyeRead, gotEye, CH, FAC, EYES, facKeep, chList, chNext, chShow, sendCh, gotDm, gotFc, gotFi, gotGod, factionCmd, messageCmd, courier, COUR, keeperLook, peerLook, birdDetail, wingGeos, KEEPER, bigName, SMALL, small, updateSmall, smallV, DAD, proAnswer, proTalkEnd, proTalkStep, CAMB, camBlendFrom, MGROUPS, menuGroup, menuDrawer, swimWings, SWIMT, stoneParts, stoneHit, BIG, warmPrograms, finishPrograms, WARM, get tierIdx() { return tierIdx; }, RG, AIM, ringsCmd, arenaFor, SAFE_R, updateAim, riseFromDeep, CIRC, circleStart, circleAim, cretePeer, updateNewcomer, matchCmd, matchStop, matchAgain, matchEnd, pylonBlaze, warStat, ringBlaze, perchClear, TAILS, tailPose, resetPose, toHumanTest: () => { const p = player; p.form = 'human'; p.cine = null; p.scale = 1; p.wings = false; p.perch = false; p.takeoff = null; p.tumble = false; p.sub = null; p.climb = null; p.vel.set(0, 0, 0); resetPose(); }, CARRY, partShift, AG, agTake, agSite, agCommand, agStanding, TOAST, ALPS, alpAt, MINTRO, matchSetOut, matchLeave, matchCpu, xrMode, xrRein, xrHear, RIDER, BIRD, birdHear, birdAuto, birdPet, birdTrick, birdRings, DP, dpHear, dpParse, dpExit, PART, GFLY, gflyStart, gflyEnd, gflyMount, gflyLeap, gflyLand, tourStart, airSay, DEEP, BIRDS, seaGust, currentAt, MATCH, matchWar, matchChallenge, gotMatch, matchOut, matchBoom, updateMatch, GODM, godMode, godDash, TRON, tronHit, tronTake, M3, STATS, AUTH, AREA, areaEnter, areaName, statsTick, statsSend, agentAsk, authShow, LIVE, menuGo, menuTap, MORPH, DIS, updateAsh, overheard, VFAST, chatCommand, MOD, get heroName() { return heroName; }, FAR, YIELDS, QL, qlShow, qlUpdate, itemMake, grantItem, questFinished, gotQshare, IS, wingLeap, startClimbStone, LIVING, ringPass, torchBurst, STOOP, stoopPull, CRAGS, cragsBuild, FOLDW, BIRDI, phxAlive, updateTakeoff, TORCH, torchStart, houseJoin, houseLeave, houseRings, myHouses, PV, XALB, xalbOpen, xalbGo, gotCrater, godPresence, PRES, showForm, birdK, birdPow, PLACE, placeNow, updatePlaces, proDrown, PRO_CLIMB, PRO_FAIL, gotLook, gotTear, gotKick, xmapPinch, lookWear, sagaStart, sagaAdvance, questEvent, GLITCH, PHX_S, godSound, LOOK, LOOK_SETS, lookApply, lookShow, lookAsk, lookCode, lookFrom, POOL, obsidianAt, updatePools, DRIFT, driftAdd, driftBlast, TEAR, leaveTalk, stick, keys, A3, XM, XMAP, xmapShow, xmapStep, xrMenuShow, xrMenuStep, xrMenuAt, xrMenuDo, handsToggle, xrStep, torchLight, audienceBegin, audienceEnd, CAVE, caveSite, caveHang, underRoof, caveDown, caveUp, ROCKS, meteoraAt, parthenonAt, stoneBuild, updateStone, TOMB, placeTombs, MEMO, REC, recStart, recStop, memoGo, momentNow, albumView, SNOW, WP, wpAdd, wpSelect, wpCycle, wpMarkHere, wpShare, guideWind, gotGuide, SHR, heldBy, UIL, WT, worldTitle, renameSelf, titleCard, CROWN, crownHit, updateCrownLife, FISH, fishCook, fishThrow, boilWater, VULT, vultSpawn, vultKill, airNova, GUIDE, guideShow, guideAsk, guideWhere, godTheme, THEME, MFX, INAPP, playUpright, startPlunge, divePose, CAMS, camClear, proBeat, buildCrete, TRACK, trackPeer, followPeer, aimPeer, peerNear, unfriend, FASK, gotFriend, gotTrail, trailAdopt, trailJoin, netTrail, updateCurrents, arenaPeerAt, GREAT, greatBegin, greatDone, greatFor, updateGreat, throwBolt, rankOf, might, learnSelf, raceBuild, raceEnd, isleOf, zeusHearth, findPrometheus, otherById, NEWC, watchCrete, gotWarp, RBEAM, remoteBeam, WATER, SCORCH, scorch, terrainAt, updateSkim, tsunamis, PERCH, perchSeek, perchGo, SESSION, FALLS, waterfalls, updateFalls, gotState, warpToPeer, mapP, mapTurn, mapNorth, mapPick, mapBirdAt, mapSX, mapSY, mapZoom, FACE, faceApply, faceCode, faceDecode, CRETE, creteWorld, aloneNow, proNet, CRATERS, crater, floodAt, RELIEF, mapMode, mapCells, HALO, paintSelf, capeFx, HEAVEN, stars, starMat, skyMat, TW, twisterSpawn, updateTwisters, DUNE, duneK, DUST, dustAt, dustFront, SQ, squallAt, squallsNear, VM, WC, wxGround, updateAir, SIZ, humanDive, overHeight, SHUN, shun, peerNamed, chatSay, ALBUM, albumAdd, albumShow, photoLive, landPose, SHOTS, photoCycle, biomeAt, biomeW, buildHadesHall, HEALTH, healthShow, healthDraw, healthLevel, updateHealth, setName, QUIET, applyQuiet, vcSeal, vcOpen, vcKey, VK, vcNear, voiceOn, SLIP, slipstream, ARENA, arenaCourse, arenaPass, arenaFinish, arenaClaim, gotArena, arenaMerge, hermesSendsOn, questOf, leapFromWater, spaceAction, ERUPT, erupt, launchBomb, RIV, riverNear, toBird, setLetters: v => { asciiOn = !!v; resize(); }, menuRefresh, talkChips, get GMORPH() { return GMORPH; }, startMorph, sampleShape, toneNow, xrGestures, XRG, godFire, godBloom, godWind, godQuake, godTime, QUAKE, TSHIFT, MENU, menuShow, menuItems, TAPAT, HIGH, HIGHT, buildHigh, FLOWERS, flowerAt, flowerCol, scorchFlowers, groundKind, footfall, SLOPE, cellRT, cellRT2, cellMat, glyphs, TITLE_SYNC, titleBurn, songHold, get VOCAL_AT() { return VOCAL_AT; }, PRAY, startPrayer, seatNear, seatOf, choosePatron, prayPose, updatePrayPrompt, EXPLAIN, showExplainer, GUST, gustBlow, gustFinish, gustAt, gustMake, gotWind, gustSend, updateGusts, STYX, styxAt, FERRY, startFerry, ferryStep, UD, udSpawn, udClear, udKill, nova, updateUndead, updateStyx, placeStyx, placeFixed, placeNamed, FOOT_SHOTS, PANTHEON, buildPantheon, PATRON, PATRONS, setPatron, showPatron, FRIENDS, befriend, ringPassed, gotRing, updateFriends, perchLand, perchUp, FLIES, updateFlies, AP, voiceParse, voiceDo, voiceRun, updateAuto, gazePoint, apMark, SH, SHAPES, shapeshift, shiftWord, startShift, endShift, builtinShape, xrLeave, xrCull, fakeHand, xrStart, xrFP, xrEye, xrArms, xrBody, xrFollow, xrHint, BLAZE, ignite, igniteNear, treesNear, WX, wxAt, godWeather, joinStorm, updateWeather, VOLCANOES, GRASS, inLava, updateLava, buildVolcano, CLOTH, animateCape, CHAT, chatLine, openChat, closeChat, sendChat, gotChat, snapPhoto, newShot, quad, divine, LOOKS, roomAt, chapel, impactPose, TUT, teach, LESSONS, cloudStorm, VC, vcCall, vcNew, gotRtc, gotFx, netFx, setMicMuted, FS, fsCheck, goFull, WR, flyWings, featherFx, respawnTop, setManWingsLR, inkOutline, who, whoList, updateWho, trail, spawnTrail, passHoop, nextHoop, hoopMat, godSay, fallbackNext, titleFly, titlePress, titleAsk, proPress, zeusSpeaks, zeusAt, death, phoenix, emit, burst, sunDir, setWings, setBurn, worldFx, scene, renderer, set flash(v) { flash = v; }, makeFireMat, fireMat, peerOf, avatarOf, paintPeer, peerHue, XR, xrFrame, xrMove, xrInput, xrHud, xrHudMake, WORLD, worldLook, worldSync, worldFlush, worldMark, placeShrines, saveData, postMat, pro, startPrologue, endPrologue, proSkip, placeTemple, setJet, applyAct, grantPerk, startTitans, strike, scare, setQuest, setDay: v => { dayT = v; }, get dayT() { return dayT; }, get storm() { return storm; }, titans, perks, others, temples, jet, hoops, photo, openPhoto, closePhoto, photoPreset, mapV, quests, startWarp, openMap, closeMap, warp, godById, player, BEACONS, gods, story, cinema, get state() { return state; }, get realm() { return realm; }, UNDER, hades, audio, NET, netSay, knocked, chunks, hitTest, dbgCam, setCamYaw: v => { camYaw = v; }, cam, body, PT, PC, jump, startClimb, startTrip, setCurl, applyMirror, meant, startCam, stopCam, ending, get endReady() { return endReady; }, dlg, human, setStorm: v => { storm = v; }, ear, noise, spoke, hail, sendOn, chainInfo, nextUnmet, get order() { return GOD_ORDER; }, flocks, souls, SPECIES_ALL: SPECIES, API, spawnBolt, CLOUD_SEA, cloudKinds, cloudTrail, get rain() { return rainAmt; }, forestAt, buildChunk, enterSea, tsunami, ripple, SEA, SHORE, skim, waterMat, waterY, setRealm, startEnding, talk, flags, pyres, pillars, pressSpace, becomeHuman, kindle, groundAt, heard, voiceCommand, saveGame, TEMPLE, MYKONOS, stats, mic, camera, startTalk, endTalk, applyTier, spawnGod, die, skyIslands, windmills, SPECIES, nearAnimal, SUMMIT, EDGE, MOUNT, SKY_LIMIT, START, SMOKE, SOOT, smokePuff, sootWet, paintFire, growTreeA, accToGeo, decoMat, SKID, skidAt, skidFrom, skidHeat, updateSkid, FAN, fanAt, fanBlaze, fanFlap, fanPass, gotFan, RR, rrJoin, rrMine, rrFetch, rrPlace, rrLayout, gotRjoin, RGS, rgStep, BRAZ, brazCatch, gotBraz, updateBraz, get RING_DONE() { return RING_DONE; }, step: n => { for (let i = 0; i < n; i++) tick(1 / 60); } };
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window.__icarus = { keyCard, toast, AEON, AEON_K, aeonBolt, cosmosEnter, aeonVisit, aeonPath, aeonInit, updateAeons, aeonCosmos, PAL, palGround, palHit, palIn, TRK, palTrinket, palTrinketNear, PAL_TRINKETS, palLift, palPadNear, palLife, PRUN, palSleep, palBedNear, palStationNear, palGame, updatePalace, mapCross, czGo, cosmosMap, COSMOS, HY, mapCv: typeof mapCv !== 'undefined' ? mapCv : null, OSTAR, SANCT, TABLE, ostarAt, ostarGive, gotOly, pillarLight, perchLook, ROCK, ROCKK, rockSpot, rockFixed, rockFront, rockMake, rockBreak, mineSwing, gotMine, DROP, dropAdd, GATHER, gatherAct, errandNear, axeCheck, axeHeph, atForge, RECIPES, CRAFT, craftRows, craftRowDo, craftMake, bldList, invHas, DREAM, dreamSkip, topAt, surfAt, structHit, roostFind, dir3, MOUSE, turnForm, turnMan, turnBird, wingsOut, armsOut, TURNC, updatePerch, get camYaw() { return camYaw; }, get time() { return time; }, agBuild, agWeb, agReach, agSpans, agWool, agStill, agNear, AGM, agmRocks, agmIgnite, agmGround, agmPieces, agmBurnAt, agDeck, agmAct, FSH, fshTo, fshOn, fshNow, fshK, fshHeard, fshCpu, fbCpuHit, cpuPractice, MO, MODES, MOV, GP, SD, sdAtk, sdAlt, sdDo, sdEnd, CF, cfAt, cfBase, cfDo, cfHas, LG, lgPass, TR, trKey, LD, ldStep, ldCell: (x, z) => gpCell(x, z), gpAt, ldPct, kingZone, kingIn, tagPass, tagBurn, zbTurn, psSnap, psDo, jgSet, jgHit, moKey, moList, moCall, moStart, moWin, moKO, moRevive, moSay, moGot, moStep, moBoard, moBest, hgTake, hgY, svAdd, FB, fbFire, fbWind, fbSteer, fbMake, fbBlow, fbHeard, gotFb, teamOf, sameSide, INKW, MD, mdShotAt, mdEval, mdHeard, mdReady, mdCamOn, ARES_L, PW, matchSlot, mdK, xrayStep, HL, UVOLC, hadesWhere, hlWhat, hadesLand, underBase, lavaLight, REEF, SEALOOK, SEAK, reefK, reefSite, agentsMenu, AGW, landable, apClear, DIR, dirAdjust, dirAuto, dirFind, dirParse, dirPlace, dirPose, dirSay, dirStart, dpAnswer, qlGo, qlWhere, qlActive, qlTracked, FLIP, flipTo, flyAsk, flyLocal, flyCompile, flyRun, WRE, wreathFound, wreathPass, gotWreath, DECREE, decree, gotDecree, decreeDo, keeperAct, regReport, regNote, REG, RWAVE, waveAdd, waveTarget, waveRaise, gotWave, proWaveWarn, PRO_C, CHUNK, INV, FELL, CHOP, PLANT, BLD, PIECES, FORGE, treeFront, chopSwing, chopHit, fellStart, plantHere, plantAdd, bagShow, bldMode, bldPlace, bldTake, bldAim, pieceWhy, gotBld, gotFell, axeBegin, axeGot, axeForge, axeObj, invSave, invLoad, XF, NOTE, hushed, gotXf, xfOffer, xfAnswer, xfKey, xfEnd, xfStop, xfName, xfKind, xfShort, xfSdpOk, xfTrim, xfKnown, xfWho, xfTarget, xfCant, xfGone, xfShun, xfRekey, xfChoose, xfConfirm, xfNoteCmd, xfFileCmd, xfFilesCmd, xfList, xfSave, xfForget, xfRecStart, xfRecEnd, xfPack, xfPlay, xfNoteStop, xfWav, muEnc, muDec, xfCardDraw, xfAllOff, vcTrack, courierRelease, dropPeer, quiet, flood, shardShift, updatePart, NPCS, NPC_N, npcWho, npcHandle, npcStyle, npcCtx, npcThem, npcSees, npcAsk, npcAt, npcOn, npcHost, npcNoticed, npcHeard, npcSay, npcDm, updateNpcs, symSeal, symOpen, eyeRead, gotEye, CH, FAC, EYES, facKeep, chList, chNext, chShow, sendCh, gotDm, gotFc, gotFi, gotGod, factionCmd, messageCmd, courier, COUR, keeperLook, peerLook, birdDetail, wingGeos, KEEPER, bigName, SMALL, small, updateSmall, smallV, DAD, proAnswer, proTalkEnd, proTalkStep, CAMB, camBlendFrom, MGROUPS, menuGroup, menuDrawer, swimWings, SWIMT, stoneParts, stoneHit, BIG, warmPrograms, finishPrograms, WARM, get tierIdx() { return tierIdx; }, RG, AIM, ringsCmd, arenaFor, SAFE_R, updateAim, riseFromDeep, CIRC, circleStart, circleAim, cretePeer, updateNewcomer, matchCmd, matchStop, matchAgain, matchEnd, pylonBlaze, warStat, ringBlaze, perchClear, TAILS, tailPose, resetPose, toHumanTest: () => { const p = player; p.form = 'human'; p.cine = null; p.scale = 1; p.wings = false; p.perch = false; p.takeoff = null; p.tumble = false; p.sub = null; p.climb = null; p.vel.set(0, 0, 0); resetPose(); }, CARRY, partShift, AG, agTake, agSite, agCommand, agStanding, TOAST, ALPS, alpAt, MINTRO, matchSetOut, matchLeave, matchCpu, xrMode, xrRein, xrHear, RIDER, BIRD, birdHear, birdAuto, birdPet, birdTrick, birdRings, DP, dpHear, dpParse, dpExit, PART, GFLY, gflyStart, gflyEnd, gflyMount, gflyLeap, gflyLand, tourStart, airSay, DEEP, BIRDS, seaGust, currentAt, MATCH, matchWar, matchChallenge, gotMatch, matchOut, matchBoom, updateMatch, GODM, godMode, godDash, TRON, tronHit, tronTake, M3, STATS, AUTH, AREA, areaEnter, areaName, statsTick, statsSend, agentAsk, authShow, LIVE, menuGo, menuTap, MORPH, DIS, updateAsh, overheard, VFAST, chatCommand, MOD, get heroName() { return heroName; }, FAR, YIELDS, QL, qlShow, qlUpdate, itemMake, grantItem, questFinished, gotQshare, IS, wingLeap, startClimbStone, LIVING, ringPass, torchBurst, STOOP, stoopPull, CRAGS, cragsBuild, FOLDW, BIRDI, phxAlive, updateTakeoff, TORCH, torchStart, houseJoin, houseLeave, houseRings, myHouses, PV, XALB, xalbOpen, xalbGo, gotCrater, godPresence, PRES, showForm, birdK, birdPow, PLACE, placeNow, updatePlaces, proDrown, PRO_CLIMB, PRO_FAIL, gotLook, gotTear, gotKick, xmapPinch, lookWear, sagaStart, sagaAdvance, questEvent, GLITCH, PHX_S, godSound, LOOK, LOOK_SETS, lookApply, lookShow, lookAsk, lookCode, lookFrom, POOL, obsidianAt, updatePools, DRIFT, driftAdd, driftBlast, TEAR, leaveTalk, stick, keys, A3, XM, XMAP, xmapShow, xmapStep, xrMenuShow, xrMenuStep, xrMenuAt, xrMenuDo, handsToggle, xrStep, torchLight, audienceBegin, audienceEnd, CAVE, caveSite, caveHang, underRoof, caveDown, caveUp, ROCKS, meteoraAt, parthenonAt, stoneBuild, updateStone, TOMB, placeTombs, MEMO, REC, recStart, recStop, memoGo, momentNow, albumView, SNOW, WP, wpAdd, wpSelect, wpCycle, wpMarkHere, wpShare, guideWind, gotGuide, SHR, heldBy, UIL, WT, worldTitle, renameSelf, titleCard, CROWN, crownHit, updateCrownLife, FISH, fishCook, fishThrow, boilWater, VULT, vultSpawn, vultKill, airNova, GUIDE, guideShow, guideAsk, guideWhere, godTheme, THEME, MFX, INAPP, playUpright, startPlunge, divePose, CAMS, camClear, proBeat, buildCrete, TRACK, trackPeer, followPeer, aimPeer, peerNear, unfriend, FASK, gotFriend, gotTrail, trailAdopt, trailJoin, netTrail, updateCurrents, arenaPeerAt, GREAT, greatBegin, greatDone, greatFor, updateGreat, throwBolt, rankOf, might, learnSelf, raceBuild, raceEnd, isleOf, zeusHearth, findPrometheus, otherById, NEWC, watchCrete, gotWarp, RBEAM, remoteBeam, WATER, SCORCH, scorch, terrainAt, updateSkim, tsunamis, PERCH, perchSeek, perchGo, SESSION, FALLS, waterfalls, updateFalls, gotState, warpToPeer, mapP, mapTurn, mapNorth, mapPick, mapBirdAt, mapSX, mapSY, mapZoom, FACE, faceApply, faceCode, faceDecode, CRETE, creteWorld, aloneNow, proNet, CRATERS, crater, floodAt, RELIEF, mapMode, mapCells, HALO, paintSelf, capeFx, HEAVEN, stars, starMat, skyMat, TW, twisterSpawn, updateTwisters, DUNE, duneK, DUST, dustAt, dustFront, SQ, squallAt, squallsNear, VM, WC, wxGround, updateAir, SIZ, humanDive, overHeight, SHUN, shun, peerNamed, chatSay, ALBUM, albumAdd, albumShow, photoLive, landPose, SHOTS, photoCycle, biomeAt, biomeW, buildHadesHall, HEALTH, healthShow, healthDraw, healthLevel, updateHealth, setName, QUIET, applyQuiet, vcSeal, vcOpen, vcKey, VK, vcNear, voiceOn, SLIP, slipstream, ARENA, arenaCourse, arenaPass, arenaFinish, arenaClaim, gotArena, arenaMerge, hermesSendsOn, questOf, leapFromWater, spaceAction, ERUPT, erupt, launchBomb, RIV, riverNear, toBird, setLetters: v => { asciiOn = !!v; resize(); }, menuRefresh, talkChips, get GMORPH() { return GMORPH; }, startMorph, sampleShape, toneNow, xrGestures, XRG, godFire, godBloom, godWind, godQuake, godTime, QUAKE, TSHIFT, MENU, menuShow, menuItems, TAPAT, HIGH, HIGHT, buildHigh, FLOWERS, flowerAt, flowerCol, scorchFlowers, groundKind, footfall, SLOPE, cellRT, cellRT2, cellMat, glyphs, TITLE_SYNC, titleBurn, songHold, get VOCAL_AT() { return VOCAL_AT; }, PRAY, startPrayer, seatNear, seatOf, choosePatron, prayPose, updatePrayPrompt, EXPLAIN, showExplainer, GUST, gustBlow, gustFinish, gustAt, gustMake, gotWind, gustSend, updateGusts, STYX, styxAt, FERRY, startFerry, ferryStep, UD, udSpawn, udClear, udKill, nova, updateUndead, updateStyx, placeStyx, placeFixed, placeNamed, FOOT_SHOTS, PANTHEON, buildPantheon, PATRON, PATRONS, setPatron, showPatron, FRIENDS, befriend, ringPassed, gotRing, updateFriends, perchLand, perchUp, FLIES, updateFlies, AP, voiceParse, voiceDo, voiceRun, updateAuto, gazePoint, apMark, SH, SHAPES, shapeshift, shiftWord, startShift, endShift, builtinShape, xrLeave, xrCull, fakeHand, xrStart, xrFP, xrEye, xrArms, xrBody, xrFollow, xrHint, BLAZE, ignite, igniteNear, treesNear, WX, wxAt, godWeather, joinStorm, updateWeather, VOLCANOES, GRASS, inLava, updateLava, buildVolcano, CLOTH, animateCape, CHAT, chatLine, openChat, closeChat, sendChat, gotChat, snapPhoto, newShot, quad, divine, LOOKS, roomAt, chapel, impactPose, TUT, teach, LESSONS, cloudStorm, VC, vcCall, vcNew, gotRtc, gotFx, netFx, setMicMuted, FS, fsCheck, goFull, WR, flyWings, featherFx, respawnTop, setManWingsLR, inkOutline, who, whoList, updateWho, trail, spawnTrail, passHoop, nextHoop, hoopMat, godSay, fallbackNext, titleFly, titlePress, titleAsk, proPress, zeusSpeaks, zeusAt, death, phoenix, emit, burst, sunDir, setWings, setBurn, worldFx, scene, renderer, set flash(v) { flash = v; }, makeFireMat, fireMat, peerOf, avatarOf, paintPeer, peerHue, XR, xrFrame, xrMove, xrInput, xrHud, xrHudMake, WORLD, worldLook, worldSync, worldFlush, worldMark, placeShrines, saveData, postMat, pro, startPrologue, endPrologue, proSkip, placeTemple, setJet, applyAct, grantPerk, startTitans, strike, scare, setQuest, setDay: v => { dayT = v; }, get dayT() { return dayT; }, get storm() { return storm; }, titans, perks, others, temples, jet, hoops, photo, openPhoto, closePhoto, photoPreset, mapV, quests, startWarp, openMap, closeMap, warp, godById, player, BEACONS, gods, story, cinema, get state() { return state; }, get realm() { return realm; }, UNDER, hades, audio, NET, netSay, knocked, chunks, hitTest, dbgCam, setCamYaw: v => { camYaw = v; }, cam, body, PT, PC, jump, startClimb, startTrip, setCurl, applyMirror, meant, startCam, stopCam, ending, get endReady() { return endReady; }, dlg, human, setStorm: v => { storm = v; }, ear, noise, spoke, hail, sendOn, chainInfo, nextUnmet, get order() { return GOD_ORDER; }, flocks, souls, SPECIES_ALL: SPECIES, API, spawnBolt, CLOUD_SEA, cloudKinds, cloudTrail, get rain() { return rainAmt; }, forestAt, buildChunk, enterSea, tsunami, ripple, SEA, SHORE, skim, waterMat, waterY, setRealm, startEnding, talk, flags, pyres, pillars, pressSpace, becomeHuman, kindle, groundAt, heard, voiceCommand, saveGame, TEMPLE, MYKONOS, stats, mic, camera, startTalk, endTalk, applyTier, spawnGod, die, skyIslands, windmills, SPECIES, nearAnimal, SUMMIT, EDGE, MOUNT, SKY_LIMIT, START, SMOKE, SOOT, smokePuff, sootWet, paintFire, growTreeA, accToGeo, decoMat, SKID, skidAt, skidFrom, skidHeat, updateSkid, FAN, fanAt, fanBlaze, fanFlap, fanPass, gotFan, RR, rrJoin, rrMine, rrFetch, rrPlace, rrLayout, gotRjoin, aeonAir, aeonSay, RGS, rgStep, BRAZ, brazCatch, gotBraz, updateBraz, get RING_DONE() { return RING_DONE; }, step: n => { for (let i = 0; i < n; i++) tick(1 / 60); } };
   if (window.__icarus) Object.assign(window.__icarus, { cpusCmd, MOD, die, deathLine, deathTell, gotDied, chatCommand, stopCmd, PANTHEON, AG, agTake, AGX, agxPoll, agxSend, agxDraw, agxTab, agxAt, agxHear, agxCommand, CH, chShow, sendChat, AGC, agCardOpen, agCardClose, agCardAct, areaBar, auiQuest, axeObj, chatLine, openChat, closeChat, chatFilter, STV, statsOpen, statsClose, statsGo, statsPages, statsMapOut, UISZ, uiSizeSet, AUID, auiDom, auiMarks, UIB, toast });
   if (window.__icarus) Object.assign(window.__icarus, { FLY, flyDrag, airLift });
   if (window.__icarus) Object.assign(window.__icarus, { XO, xoToSpace, xoCross, xoAdmin, xoPeer, xoSkyGot, xoWrite, xoStadium, gotState, COSMOS, czForm, PL });   // (tests: the crossing)

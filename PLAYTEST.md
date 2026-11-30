@@ -126,6 +126,13 @@
 - [ ] **New, loading:** the page that is sent is about a quarter smaller than it was (the same game, without its comments and spacing). The title should come up a little sooner, on a phone most of all.
 - [ ] **New, smoothness:** the game no longer makes the browser measure the page in the middle of every frame. If flying feels any different, it should only be smoother.
 
+## Sound, fires, rings and the great birds (30 November)
+- [ ] **New, the wind:** flying fast, on the big bird most of all, there is no hiss or static. The air is a low soft bed under the soundtrack and never louder than it; a dive and a hard turn are felt, not heard over the music. (Measured, not yet listened to by a person.)
+- [ ] **New, wingbeats and near misses:** a wingbeat sits under the music; skimming a wood no longer gives a swish ten times a second.
+- [ ] **New, fires on Meteora:** every rock of the monasteries has a brazier, cold. Fly past a rock and its fire catches in your god's colour (your own red if you have no god). Another player's pass lights it in theirs. It stays lit for a day, and is there when you come back.
+- [ ] **New, rings in space:** from far off a ring is grains of stone, not bands of colour. Fly into one: boulders and pebbles all round, pushed aside ahead of you, knocked spinning when touched, knocking each other on, drifting back afterwards. The biggest hold you off.
+- [ ] **New, the great birds:** three times the size, and flying: a couple of hundred metres a second round Olympus, banking, and every minute or two a long stoop down over the country and a climb back. Fly up beside one and its air carries you at its pace. By its head, `T` (or your voice) talks to its god.
+
 ## Devices (never tested on real hardware, so worth a look)
 - [ ] **Phone:** touch and tilt, the one ICARUS menu button, two fingers to blow wind.
 - [ ] **New, phone sharpness:** letters are drawn on the phone's own pixels (3x on most phones), so everything should look crisper. If it gets choppy, it drops back to 2x by itself.
