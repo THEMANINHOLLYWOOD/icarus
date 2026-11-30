@@ -5248,13 +5248,13 @@ const postMat = new THREE.ShaderMaterial({
     tName: { value: null }, uNameNs: { value: new Float32Array(9).fill(7) }, uNameW: { value: 2 },
     uNear: { value: 0.3 }, uFar: { value: 14000 }, uEdge: { value: 1 }, uLineFar: { value: 1e5 }, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(1, 0.75, 0.45) }, uHeat: { value: 0 }, uGlow: { value: 0 },
     uTint: { value: new THREE.Color(1, 1, 1) }, uFade: { value: 1 }, uVeil: { value: 0 }, uBarPx: { value: 0 }, uVeilCol: { value: new THREE.Color(0, 0, 0) }, uWarp: { value: 0 }, uLight: { value: 0 }, uSpeed: { value: 0 }, uDanger: { value: 0 }, uDof: { value: 0 }, uSea: { value: 0 }, uSeaNear: { value: 0 }, uSeaLo: { value: new THREE.Color(0.02, 0.17, 0.4) }, uSeaHi: { value: new THREE.Color(0.22, 0.8, 0.98) }, uSeaMul: { value: new THREE.Color(0.4, 0.86, 1.22) }, uVib: { value: 1 }, tBlur: { value: null }, uTime: worldFx.uTime,
-    tCells: { value: null }, tCells2: { value: null }, uCells: { value: new THREE.Vector2(1, 1) }, uRelief: { value: 6 },
+    tCells: { value: null }, tCells2: { value: null }, uCells: { value: new THREE.Vector2(1, 1) }, uRelief: { value: 6 }, uLit: { value: 0 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uProj: { value: new THREE.Vector2(1, 1) }, uHaze: { value: new THREE.Color(0.6, 0.7, 0.8) },
     uGlitch: { value: 0 }, uStTint: { value: new THREE.Color(1, 1, 1) }, uStA: { value: new THREE.Vector4(0, 1, 1, 1) }, uStB: { value: new THREE.Vector4(1, 1, 0, 0) }, tUI: { value: null }, tChars: { value: null }, uUiOn: { value: 0 }, uUiK: { value: 1 }, uUiN: { value: new THREE.Vector2(1, 1) }, tUI2: { value: null }, uUi2On: { value: 0 }, uUi2N: { value: new THREE.Vector2(1, 1) }, uWt: { value: [new THREE.Color(1, 0.9, 0.7), new THREE.Color(1, 0.7, 0.35), new THREE.Color(0.4, 0.2, 0.08)] }, uSayCol: { value: new THREE.Color(1, 0.7, 0.35) }, uUiCol: { value: [new THREE.Color(1, 0.54, 0.23), new THREE.Color(1, 0.85, 0.66), new THREE.Color(0.42, 0.15, 0.03)] }, uMk: { value: Array.from({ length: 6 }, () => new THREE.Color(0.75, 0.9, 1)) }, uVisOn: { value: 0 } },   // (uVisOn: a visitor from BURNING STUDIO MUSIC is in the picture, drawn in their own 8-bit: see XO)
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
     uniform sampler2D tScene, tDepth, tGlyph, tName, tPrev; uniform vec2 uRes, uCell; uniform vec3 uTint, uFlashCol, uVeilCol; uniform float uVeil, uBarPx; uniform float uNameNs[9]; uniform float uNameW;
     uniform float uAscii, uTotal, uNear, uFar, uEdge, uFlash, uHeat, uGlow, uFade, uWarp, uLight, uSpeed, uDanger, uTime, uPersist, uTitleT, uRays; uniform vec2 uSunUV; uniform sampler2D tTitle;
-    uniform sampler2D tCells, tCells2, tBlur; uniform vec2 uCells; uniform float uDof, uSea, uVib, uSeaNear; uniform vec3 uSeaLo, uSeaHi, uSeaMul;
+    uniform sampler2D tCells, tCells2, tBlur; uniform vec2 uCells; uniform float uDof, uSea, uVib, uSeaNear, uLit; uniform vec3 uSeaLo, uSeaHi, uSeaMul;
     uniform vec3 uStTint; uniform vec4 uStA, uStB; uniform sampler2D tUI, tUI2, tChars; uniform float uUiOn, uUi2On, uGlitch, uUiK; uniform vec2 uUi2N; uniform vec3 uWt[3], uSayCol; uniform vec2 uUiN; uniform vec3 uUiCol[3]; uniform vec3 uMk[6];
     uniform float uVisOn; ${XO_GLSL}   // (BURNING STUDIO MUSIC's palette and its dither, for the visitors from there: see below)
     uniform vec3 uInk[16];   // (16 to 31: inks lent out to whatever has words of its own to put in the picture — see INKW)
@@ -5341,7 +5341,8 @@ const postMat = new THREE.ShaderMaterial({
         float m = texture2D(tGlyph, vec2((idx + clamp(local.x, 0.03, 0.97)) / uTotal, local.y), -0.4).r;   // (a little sharper than the size asks for: type, not a smudge)
         // every cell is a tile of its own colour with the character a little brighter on it: the picture is there even between
         // the letters; far away the letters fade into their tiles, the way far things fade into the air
-        col = s * (mix(mix(0.3, 0.42, line), 0.5, sky) * uStB.x + 0.75 * hot) + s * m * mix(mix(1.22, 1.0, sky), 0.8, far) * uStB.y;   // (how much tile, how much ink: the look decides)
+        float lk = min(uLit, 1.0), tileK = mix(mix(mix(0.3, 0.42, line), 0.5, sky), mix(mix(0.17, 0.3, line), 0.46, sky), lk), inkK = mix(mix(mix(1.22, 1.0, sky), 0.8, far), mix(mix(1.5 + 0.2 * line, 1.04, sky), 0.98, far), lk);
+        col = s * (tileK * uStB.x + 0.75 * hot) + s * m * inkK * uStB.y;   // (how much tile, how much ink: the look decides; with light in it, darker tiles under brighter letters)
         if (who > 0.5) {
           // and he is written in the player's name, letter after letter along every row: capitals where the light falls,
           // small letters in his shadows, and cut dark out of the fire where he burns
@@ -5364,6 +5365,7 @@ const postMat = new THREE.ShaderMaterial({
         col = mix(col, max(vec3(0.95, 0.92, 0.85) - col * 0.92, vec3(0.0)), uStB.z);
         col *= 1.0 - uStB.w * 0.42 * step(0.5, fract(gl_FragCoord.y / max(2.0, floor(uCell.y * 0.25)) * 0.5));
       }
+      if (uLit > 0.0 && uAscii > 0.5) { vec2 vq = (vUv - 0.5) * vec2(1.0, 0.82); col *= 1.0 - 0.2 * min(uLit, 1.0) * smoothstep(0.42, 0.82, length(vq)); col = mix(col, col * col * (3.0 - 2.0 * col), 0.18 * min(uLit, 1.0)); }   // (a lens: the corners fall off a little, and light and dark stand further apart)
       if (uGlitch > 0.002) { float gs = step(0.86, fract(sin(floor(gl_FragCoord.y / (uCell.y * 2.0)) * 3.31 + floor(uTime * 30.0) * 5.7) * 77.7)) * uGlitch; col = mix(col, col.brg * 1.25 + vec3(0.05, 0.0, 0.08), gs); col += vec3(0.1, 0.16, 0.22) * gband * uGlitch * 0.5; }
       col = mix(col, col * vec3(1.6, 0.8, 0.45) + vec3(0.12, 0.03, 0.0), uHeat);
       if (uVib > 0.0) {   // colour: what is dull gains most, what is already strong is left; a little more depth between light and dark; warm light, cool shade
@@ -5509,10 +5511,11 @@ const CELL_GLSL = `
     float invZ(vec2 uv){ float z = texture2D(tDepth, uv).r * 2.0 - 1.0; return (uFar + uNear - z * (uFar - uNear)) / (2.0 * uNear * uFar); }
     float skyAt(vec2 uv){ return step(0.99995, texture2D(tDepth, uv).r); }`;
 const cellMat = new THREE.ShaderMaterial({
-  uniforms: { tScene: PU.tScene, tDepth: PU.tDepth, uRes: PU.uRes, uCell: PU.uCell, uNear: PU.uNear, uFar: PU.uFar, uEdge: PU.uEdge, uGlow: PU.uGlow, uRelief: PU.uRelief, uGA: PU.uGA, uGB: PU.uGB, uEdgeIdx: PU.uEdgeIdx, uLineFar: PU.uLineFar },
+  uniforms: { tScene: PU.tScene, tDepth: PU.tDepth, uRes: PU.uRes, uCell: PU.uCell, uNear: PU.uNear, uFar: PU.uFar, uEdge: PU.uEdge, uGlow: PU.uGlow, uRelief: PU.uRelief, uGA: PU.uGA, uGB: PU.uGB, uEdgeIdx: PU.uEdgeIdx, uLineFar: PU.uLineFar, uLit: PU.uLit, uSunV: PU.uSunV, uProj: PU.uProj, uHaze: PU.uHaze },
   vertexShader: `void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: CELL_GLSL + `
-    uniform vec3 uGA[${glyphs.total}], uGB[${glyphs.total}]; uniform vec4 uEdgeIdx; uniform float uLineFar;
+    uniform vec3 uGA[${glyphs.total}], uGB[${glyphs.total}]; uniform vec4 uEdgeIdx; uniform float uLineFar, uLit; uniform vec3 uSunV, uHaze; uniform vec2 uProj;
+    vec3 vpos(vec2 uv){ float z = 1.0 / max(invZ(uv), 1e-7); return vec3((uv * 2.0 - 1.0) * uProj * z, -z); }   // (where that point of the picture is, from the eye)
     void main(){
       vec2 cell = floor(gl_FragCoord.xy), st = uCell / uRes, c0 = (cell + 0.5) * st;
       // six looks at what is behind this cell: two across, three down
@@ -5532,8 +5535,22 @@ const cellMat = new THREE.ShaderMaterial({
       // the light falls harder: shadows deeper and the lit side brighter, so the shape of a thing is in its letters
       s *= mix(0.68, 1.0, smoothstep(0.05, 0.5, l)) * (1.0 + 0.12 * smoothstep(0.55, 0.92, l));
       float sky = skyAt(c0), hot = smoothstep(1.05, 1.7, peak);
+      // the light (a look with light in it: see LOOK0). How this cell's surface faces, from the depth on either side of it
+      // (the nearer side, so a silhouette is not taken for a slope); the sun on it or not; what stands close in front of it;
+      // and how much air is between it and the eye.
+      float LF = 1.0, AIR = 0.0, KEY = 0.5, dEye = 0.0;
+      if (uLit > 0.0 && sky < 0.5 && who < 0.5) {
+        vec2 ex = vec2(st.x, 0.0), ey = vec2(0.0, st.y); vec3 Pc = vpos(c0), a1 = vpos(c0 + ex) - Pc, a2 = Pc - vpos(c0 - ex), b1 = vpos(c0 + ey) - Pc, b2 = Pc - vpos(c0 - ey);
+        vec3 n = normalize(cross(abs(a1.z) < abs(a2.z) ? a1 : a2, abs(b1.z) < abs(b2.z) ? b1 : b2)); if (n.z < 0.0) n = -n;
+        dEye = -Pc.z; KEY = smoothstep(-0.3, 0.85, dot(n, uSunV));
+        float z0 = invZ(c0), ao = 0.0;
+        for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854 + 0.4; vec2 o = vec2(cos(a), sin(a)) * st * (i < 4 ? 2.0 : 5.0); float rel = (invZ(c0 + o) - z0) / z0; ao += smoothstep(0.015, 0.12, rel) * smoothstep(0.9, 0.3, rel); }
+        float nearK = smoothstep(2600.0, 400.0, dEye);   // (modelled hard close to, gently far off)
+        LF = mix(1.0, mix(0.56, 1.3, KEY), uLit * (0.4 + 0.6 * nearK) * (1.0 - hot)) * (1.0 - 0.5 * (ao / 8.0) * min(uLit, 1.0));
+        AIR = (1.0 - exp(-dEye / 3400.0)) * 0.5 * min(uLit, 1.0);
+      }
       // how much ink each sixth of the cell is asking for…
-      float t[6]; float tm = 0.0, mean = 0.0, dim = mix(1.0, 0.27, sky);
+      float t[6]; float tm = 0.0, mean = 0.0, dim = mix(1.0, 0.27, sky) * mix(1.0, clamp(LF, 0.45, 1.25), 0.85);
       for (int i = 0; i < 6; i++) {
         float li = pow(lum(toSRGB(q[i].rgb / max(1.0, max(q[i].r, max(q[i].g, q[i].b))))), 0.85);
         t[i] = clamp(pow(li * dim, 0.95) * 1.1, 0.0, 1.0); tm = max(tm, t[i]);
@@ -5560,7 +5577,7 @@ const cellMat = new THREE.ShaderMaterial({
           vec2 g = lap * sign(vec2(zr - zl, zu - zd) + 1e-9);
           float a = mod(atan(g.y / uCell.y, g.x / uCell.x) + 3.14159, 3.14159);   // direction of steepest change, 0..pi
           idx = a < 0.3927 || a > 2.7489 ? uEdgeIdx.x : a < 1.1781 ? uEdgeIdx.w : a < 1.9635 ? uEdgeIdx.z : uEdgeIdx.y;   // | \\ - /
-          s = clamp(s * 1.25 + 0.06, 0.0, 1.0);
+          s = clamp(s * (1.25 + 0.3 * uLit * smoothstep(900.0, 150.0, 1.0 / max(zc, 1e-7))) + 0.06 + 0.06 * uLit, 0.0, 1.0); LF = max(LF, 1.0);   // (and in a look with light in it, the outline of a near thing is inked the brighter: it stands clear of what is behind it)
         } else if (hot < 0.5 && who < 0.5 && sky < 0.5 && 1.0 / max(zc, 1e-7) < uLineFar) {
           // and where the light itself turns hard — a shadow's edge, a cliff against a field — a stroke along it too
           float lL = lum(toSRGB(texture2D(tScene, c0 - dx).rgb)), lR = lum(toSRGB(texture2D(tScene, c0 + dx).rgb));
@@ -5583,6 +5600,10 @@ const cellMat = new THREE.ShaderMaterial({
           float curv = (zl2 + zr2 + zd2 + zu2 - 4.0 * zc) / max(zc, 1e-7);
           s = clamp(s * (1.0 + clamp(-curv * uRelief, -1.0, 1.0) * 0.32 * smoothstep(0.35, 0.15, jump) * smoothstep(700.0, 250.0, 1.0 / max(zc, 1e-7))), 0.0, 1.0);
         }
+      }
+      if (uLit > 0.0 && sky < 0.5 && who < 0.5) {   // the light, on the tile's own colour: warm where the sun is on it, cool in its shade, pale with distance
+        s *= LF; s = mix(s, s * mix(vec3(0.84, 0.92, 1.13), vec3(1.1, 1.03, 0.9), KEY), 0.5 * min(uLit, 1.0) * (1.0 - hot));
+        s = clamp(uHaze.r < 0.0 ? s : mix(s, toSRGB(uHaze) * 0.92 + 0.04, AIR), 0.0, 1.0);   // (out in space there is no air to go pale in)
       }
       idx = mix(idx, clamp(floor((ha / max(hn, 1.0) - 0.365) / 0.03), 0.0, 8.0), who);   // (whose name: which of the nine)
       gl_FragColor = vec4(s, idx + 64.0 * step(0.5, line) + 128.0 * sky + 256.0 * floor(hot * 3.0 + 0.5) + 1024.0 * who);
@@ -5734,6 +5755,8 @@ function present(sc, cam) {
   if (XR.on) { XR.scene = sc; return; }
   if (dbgCam.fog) { scene.fog.near = dbgCam.fog * 0.3; scene.fog.far = dbgCam.fog; }   // (tests: see further)
   renderer.setRenderTarget(rt); renderer.render(sc, cam);
+  if (postMat.uniforms.uLit.value > 0) { const P = postMat.uniforms, th = Math.tan((cam.fov || 55) * Math.PI / 360), sp = sc === scene;
+    P.uProj.value.set(th * (cam.aspect || 1), th); P.uSunV.value.copy(sp ? sunDir : CZ_SUN).transformDirection(cam.matrixWorldInverse); if (sp && scene.fog) P.uHaze.value.copy(scene.fog.color); else P.uHaze.value.setRGB(-1, -1, -1); }
   if (asciiOn) { renderer.setRenderTarget(cellRT); renderer.render(cellScene, postCam); renderer.setRenderTarget(cellRT2); renderer.render(cellFxScene, postCam); }
   const P = postMat.uniforms;
   if (asciiOn && P.uDof.value > 0) softPass();
@@ -5757,8 +5780,14 @@ const CELLS = [[4, 7], [5, 8], [6, 10], [7, 11], [9, 14], [12, 18]];
 //    the letters are. There are some ready made; any of them can be adjusted; a look can be asked for in words ("old
 //    newspaper", "purple matrix") and one is made; and a look is small enough to be a link, so it can be given to anyone.
 const LOOK = { cur: null, mine: [], open: false, el: null, busy: false };
-const LOOK0 = { name: 'Classic', glyphs: '', font: 'mono', tint: [1, 1, 1], mono: 0, sat: 1, con: 1, bri: 1, tile: 1, ink: 1, invert: 0, scan: 0, glow: 1, edges: 1, cell: 'normal' };
+// (light: how hard the light models what it falls on, 0 for the looks as they always were. With it, every cell is given
+//  the way its surface faces, worked out from the depth alone, and from that a key light where the sun is, cool shade
+//  away from it, a shadow wherever something stands close in front of something else, and the air between him and far
+//  things; a cell in shade asks for a lighter character as well as a darker tile, so the shape of a thing is in its letters;
+//  the tiles are drawn darker and the ink brighter, and silhouettes are inked. 'Sculpted' is the look made for it.)
+const LOOK0 = { name: 'Classic', glyphs: '', font: 'mono', tint: [1, 1, 1], mono: 0, sat: 1, con: 1, bri: 1, tile: 1, ink: 1, invert: 0, scan: 0, glow: 1, edges: 1, cell: 'normal', light: 0 };
 const LOOK_SETS = [LOOK0,
+  { ...LOOK0, name: 'Sculpted', light: 1, sat: 1.1, con: 1.05, glow: 1.2 },
   { ...LOOK0, name: 'Terminal', glyphs: ' .:-=+*#%@', tint: [0.25, 1, 0.4], mono: 1, tile: 0.12, ink: 1.35, scan: 0.5, glow: 1.3 },
   { ...LOOK0, name: 'Amber', glyphs: ' .,:;!|il1tx%#@', tint: [1, 0.62, 0.12], mono: 1, tile: 0.15, ink: 1.3, scan: 0.35, glow: 1.3 },
   { ...LOOK0, name: 'Paper', glyphs: " .,:;'!?ilcoaeOQ#@", font: 'serif', tint: [0.42, 0.33, 0.25], mono: 0.85, sat: 0.6, con: 1.25, tile: 0.7, ink: 1.4, invert: 1, glow: 0, edges: 1 },
@@ -5775,14 +5804,14 @@ function cleanLook(o) {
   const t = Array.isArray(o.tint) ? o.tint : [1, 1, 1];
   return { name: String(o.name || 'A look').replace(/[<>&"']/g, '').slice(0, 28) || 'A look', glyphs: g.length >= 4 ? g.join('') : '', font: GFONT[o.font] ? o.font : 'mono', tint: [_ln(t[0], 0, 1, 1), _ln(t[1], 0, 1, 1), _ln(t[2], 0, 1, 1)],
     mono: _ln(o.mono, 0, 1, 0), sat: _ln(o.sat, 0, 2, 1), con: _ln(o.con, 0.6, 1.8, 1), bri: _ln(o.bri, 0.6, 1.5, 1), tile: _ln(o.tile, 0, 1.4, 1), ink: _ln(o.ink, 0.6, 1.8, 1), invert: o.invert ? 1 : 0, scan: _ln(o.scan, 0, 1, 0),
-    glow: _ln(o.glow, 0, 2, 1), edges: o.edges === 0 || o.edges === false ? 0 : 1, cell: ['fine', 'normal', 'big'].includes(o.cell) ? o.cell : 'normal' };
+    glow: _ln(o.glow, 0, 2, 1), edges: o.edges === 0 || o.edges === false ? 0 : 1, cell: ['fine', 'normal', 'big'].includes(o.cell) ? o.cell : 'normal', light: _ln(o.light, 0, 1.5, 0) };
 }
 // a look, as a few characters that fit in a link
-const lookCode = L => { const a = [L.name, L.glyphs, L.font[0], ...L.tint.map(v => Math.round(v * 99)), ...[L.mono, L.sat, L.con, L.bri, L.tile, L.ink, L.scan, L.glow].map(v => Math.round(v * 50)), L.invert, L.edges, L.cell[0]];
+const lookCode = L => { const a = [L.name, L.glyphs, L.font[0], ...L.tint.map(v => Math.round(v * 99)), ...[L.mono, L.sat, L.con, L.bri, L.tile, L.ink, L.scan, L.glow].map(v => Math.round(v * 50)), L.invert, L.edges, L.cell[0], Math.round((L.light || 0) * 50)];
   return btoa(unescape(encodeURIComponent(JSON.stringify(a)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 function lookFrom(code) {
   try { const a = JSON.parse(decodeURIComponent(escape(atob(String(code).trim().replace(/-/g, '+').replace(/_/g, '/'))))); if (!Array.isArray(a) || a.length < 16) return null;
-    return cleanLook({ name: a[0], glyphs: a[1], font: { m: 'mono', s: 'serif', b: 'block', t: 'thin' }[a[2]], tint: [a[3] / 99, a[4] / 99, a[5] / 99], mono: a[6] / 50, sat: a[7] / 50, con: a[8] / 50, bri: a[9] / 50, tile: a[10] / 50, ink: a[11] / 50, scan: a[12] / 50, glow: a[13] / 50, invert: a[14], edges: a[15], cell: { f: 'fine', n: 'normal', b: 'big' }[a[16]] });
+    return cleanLook({ name: a[0], glyphs: a[1], font: { m: 'mono', s: 'serif', b: 'block', t: 'thin' }[a[2]], tint: [a[3] / 99, a[4] / 99, a[5] / 99], mono: a[6] / 50, sat: a[7] / 50, con: a[8] / 50, bri: a[9] / 50, tile: a[10] / 50, ink: a[11] / 50, scan: a[12] / 50, glow: a[13] / 50, invert: a[14], edges: a[15], cell: { f: 'fine', n: 'normal', b: 'big' }[a[16]], light: (a[17] || 0) / 50 });
   } catch { return null; }
 }
 function lookApply(L, say, keep = true) {
@@ -5791,7 +5820,7 @@ function lookApply(L, say, keep = true) {
   { const ramp = L.glyphs ? [...L.glyphs] : null, n = glyphs.total; let set;
     if (!ramp) set = GLYPH0; else { const body = n - (L.edges ? 4 : 0), a = []; for (let i = 0; i < body; i++) a.push(ramp[Math.min(ramp.length - 1, Math.floor(i * ramp.length / body))]); set = a.join('') + (L.edges ? '|/-\\' : ''); }
     buildGlyphs(set, GFONT[L.font], glyphs); A3.u.r.value = ramp ? glyphs.total - (L.edges ? 5 : 1) : 33; postMat.uniforms.uEdge.value = L.edges ? 1 : 0; }
-  const U = postMat.uniforms; U.uStTint.value.setRGB(L.tint[0], L.tint[1], L.tint[2]); U.uStA.value.set(L.mono, L.sat, L.con, L.bri); U.uStB.value.set(L.tile, L.ink, L.invert, L.scan); U.uGlow.value = tier.glow * L.glow;
+  const U = postMat.uniforms; U.uStTint.value.setRGB(L.tint[0], L.tint[1], L.tint[2]); U.uStA.value.set(L.mono, L.sat, L.con, L.bri); U.uStB.value.set(L.tile, L.ink, L.invert, L.scan); U.uGlow.value = tier.glow * L.glow; U.uLit.value = L.light || 0;
   if (keep) try { localStorage.setItem('icarus.look', JSON.stringify(L)); } catch {}
   resize(); if (say) toast(`LOOK · ${L.name.toUpperCase()}`); if (LOOK.open) lookPanel();
 }
@@ -5829,7 +5858,7 @@ function lookPanel() {
   const sl = (k, lab, lo, hi) => `<label>${lab}<input type="range" data-k="${k}" min="${lo}" max="${hi}" step="0.01" value="${L[k]}"></label>`;
   el.innerHTML = `<div class="gbox"><button class="gb" id="looksX" type="button" aria-label="Close">✕</button><div class="lt">VISUALS <span>how the world is written</span></div>
     <div class="lrow" id="lookSets">${LOOK_SETS.map(K => chip(K)).join('')}${LOOK.mine.map(K => chip(K, true)).join('')}</div>
-    <div class="lsl">${sl('mono', 'one colour', 0, 1)}<label>colour<input type="color" data-k="tint" value="${hex(L.tint)}"></label>${sl('con', 'contrast', 0.6, 1.8)}${sl('tile', 'tiles', 0, 1.4)}${sl('ink', 'ink', 0.6, 1.8)}${sl('glow', 'glow', 0, 2)}${sl('scan', 'lines', 0, 1)}
+    <div class="lsl">${sl('mono', 'one colour', 0, 1)}<label>colour<input type="color" data-k="tint" value="${hex(L.tint)}"></label>${sl('con', 'contrast', 0.6, 1.8)}${sl('tile', 'tiles', 0, 1.4)}${sl('ink', 'ink', 0.6, 1.8)}${sl('light', 'light', 0, 1.5)}${sl('glow', 'glow', 0, 2)}${sl('scan', 'lines', 0, 1)}
       <label>letters<span class="seg">${['fine', 'normal', 'big'].map(c => `<button type="button" data-cell="${c}" class="${L.cell === c ? 'on' : ''}">${c}</button>`).join('')}</span></label>
       <label>paper<span class="seg"><button type="button" data-inv="0" class="${L.invert ? '' : 'on'}">off</button><button type="button" data-inv="1" class="${L.invert ? 'on' : ''}">on</button></span></label></div>
     <div class="lask"><input id="lookIn" placeholder="${LOOK.busy ? 'making it…' : 'describe a look: old newspaper · purple matrix · hearts'}" maxlength="160" autocomplete="off" enterkeyhint="go" ${LOOK.busy ? 'disabled' : ''}><button type="button" id="lookGo">MAKE</button></div>
@@ -5854,7 +5883,7 @@ function lookShow(on = !LOOK.open) {
   }
 }
 // (while a slider is being dragged: the colour only, at once; the sheet of characters is not set again until it is let go)
-function lookApplyQuick(L) { const U = postMat.uniforms; U.uStTint.value.setRGB(L.tint[0], L.tint[1], L.tint[2]); U.uStA.value.set(L.mono, L.sat, L.con, L.bri); U.uStB.value.set(L.tile, L.ink, L.invert, L.scan); U.uGlow.value = tier.glow * L.glow; }
+function lookApplyQuick(L) { const U = postMat.uniforms; U.uStTint.value.setRGB(L.tint[0], L.tint[1], L.tint[2]); U.uStA.value.set(L.mono, L.sat, L.con, L.bri); U.uStB.value.set(L.tile, L.ink, L.invert, L.scan); U.uGlow.value = tier.glow * L.glow; U.uLit.value = L.light || 0; }
 const FIT = { user: null, k: 1 };
 try { const v = localStorage.getItem('icarus.cell'); if (v !== null && v !== '' && isFinite(+v)) FIT.user = clamp(+v | 0, 0, CELLS.length - 1); } catch {}
 function fitCell() {
