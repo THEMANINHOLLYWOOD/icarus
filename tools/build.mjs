@@ -18,8 +18,8 @@ if (!dir || !fs.existsSync(path.join(dir, 'index.html'))) { console.error('usage
 function shrink(code, loader) {
   const args = ['--no-install', 'esbuild', `--loader=${loader}`, '--minify-whitespace', '--legal-comments=none', '--charset=utf8', '--log-level=error'];
   if (loader === 'js') args.push('--format=esm', '--target=esnext');
-  const r = spawnSync('npx', args, { input: code, encoding: 'utf8', maxBuffer: 1 << 28 });
-  if (r.status !== 0 || !r.stdout) throw new Error((r.stderr || 'esbuild gave nothing back').trim().split('\n')[0]);
+  const r = spawnSync('npx', args, { input: code, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 90000 });   // (a minute and a half, no more: it has been seen to hang when started in the background, and a deploy must not wait on it)
+  if (r.status !== 0 || !r.stdout) throw new Error((r.error ? String(r.error.message || r.error) : r.stderr || 'esbuild gave nothing back').trim().split('\n')[0]);
   return r.stdout.trim();
 }
 function parses(js) {   // (as a module, the way the browser will read it)
