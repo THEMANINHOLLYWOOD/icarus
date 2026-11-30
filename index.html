@@ -3993,6 +3993,7 @@ function peerBoom(P, v) {
 // Near misses: a few times a second, where he will be a moment from now. A wall of rock or a roof beside that point, the
 // ground rising under it, a tree just off his line: each is a swish of air, timed so that it is loudest as the thing is
 // beside him. (Going through leaves is the brush's sound, not this; another bird going by is the bird's own.)
+// (No more than one in 0.6 s: over a wood, on a big fast bird, they had been coming ten a second, which is not a swish.)
 function nearMissTick(dt, fly) {
   const N = SONIC.near, p = player;
   if ((N.t -= dt) > 0) return; N.t = 0.05;
@@ -4001,10 +4002,10 @@ function nearMissTick(dt, fly) {
   const ax = p.pos.x + dir3.x * ah, ay = p.pos.y + dir3.y * ah, az = p.pos.z + dir3.z * ah;
   for (let s = -1; s <= 1; s += 2) {   // (each side: a wall, a ridge, a roof standing higher than he will be)
     let hit = 0; for (const w of [0.45, 1]) if (groundAt(ax + rx * thr * w * s, az + rz * thr * w * s) > ay - 1.2 * K) { hit = 1 - w * 0.55; break; }
-    const i = s + 1; if (hit && !N.was[i] && time > N.cool) { N.cool = time + 0.1; audio.sfx.nearMiss(s, hit, v, 'rock', tau); } N.was[i] = hit > 0;
+    const i = s + 1; if (hit && !N.was[i] && time > N.cool) { N.cool = time + 0.6; audio.sfx.nearMiss(s, hit, v, 'rock', tau); } N.was[i] = hit > 0;
   }
   { const gA = groundAt(ax, az), cb = ay - Math.max(gA, WATER), c0 = p.pos.y - Math.max(groundAt(p.pos.x, p.pos.z), WATER), near = cb < thr * 0.8 && cb > -2;   // (the ground coming up under him)
-    if (near && !N.was[1] && cb < c0 * 0.7 && time > N.cool) { N.cool = time + 0.1; audio.sfx.nearMiss(0, clamp(1 - cb / (thr * 0.8), 0.2, 1), v, gA < WATER ? 'water' : 'ground', tau); } N.was[1] = near; }
+    if (near && !N.was[1] && cb < c0 * 0.7 && time > N.cool) { N.cool = time + 0.6; audio.sfx.nearMiss(0, clamp(1 - cb / (thr * 0.8), 0.2, 1), v, gA < WATER ? 'water' : 'ground', tau); } N.was[1] = near; }
   let best = null, bm = 1e9, bs = 0, bt = 0;
   treesNear(p.pos.x + dir3.x * v * 0.08, p.pos.z + dir3.z * v * 0.08, Math.min(70, thr + v * 0.16), (g, ck, i, t) => {
     if (!t || t.fell || p.pos.y < t.y0 - 1 || p.pos.y > (t.top ?? t.y0 + 20) + 3 * K) return;
@@ -4015,7 +4016,7 @@ function nearMissTick(dt, fly) {
     const key = ck + ':' + i; if ((N.trees.get(key) || 0) > time) return;
     best = key; bm = miss; bs = Math.sign(lat); bt = tca;
   });
-  if (best && time > N.cool) { N.cool = time + 0.1; N.trees.set(best, time + 2); if (N.trees.size > 200) N.trees.clear(); audio.sfx.nearMiss(bs, 1 - bm / thr, v, 'tree', bt); }
+  if (best && time > N.cool) { N.cool = time + 0.6; N.trees.set(best, time + 2); if (N.trees.size > 200) N.trees.clear(); audio.sfx.nearMiss(bs, 1 - bm / thr, v, 'tree', bt); }
 }
 // ── Fireworks of the gods. A bird that explodes goes up the way its god would have it: the sea's turns to water and comes
 //    down as spray, the hunt's looses a sky of arrows, the vine's fizzes and throws out vines that end in grapes. Each is a

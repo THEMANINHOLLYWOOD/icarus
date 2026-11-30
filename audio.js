@@ -345,23 +345,21 @@ export function createAudio() {
     // (listening to the voices, so that everything else can make room for one the moment it speaks, whoever started it)
     try { vAn = ctx.createAnalyser(); vAn.fftSize = 256; vAn.smoothingTimeConstant = 0; vBuf = new Float32Array(256); voiceBus.connect(vAn); chain(vAn, gain(0), master); } catch { vAn = null; }
 
-    // the air: a low body, a band for each wing, a soft top, a whistle for dives and a pressure rumble at speed
+    // The air: a low body, a breath for each wing, a little sheen over them and a pressure felt at speed. That is all of it,
+    // and none of it is tuned above 1.5 kHz or let through above about 2: the whistles there used to be (white noise in
+    // narrow bands, for a dive and for each wingtip, tuned by his speed) had climbed to 5–7 kHz on a fast bird, and that,
+    // with a bright band that bit harder the faster he went, was the static. See `air` in update for the levels.
     const band = (buf, rate, filters, panV, dest) => {
       const g = gain(0), p = panV ? pan(panV) : null, s = loop(buf, rate);
       chain(s, ...filters, g); (p ? chain(g, p) : g).connect(dest);
       return { g, f: filters[0], s, rate, head: filters[0] || g, on: true, off: 0 };
     };
-    W.low = band(brown, 1, [biq('lowpass', 260, 0.3)], 0, airBus);
-    if (low()) W.mid = [band(pink, 1, [biq('bandpass', 500, 0.5)], 0, airBus)];
-    else W.mid = [band(pink, 1, [biq('bandpass', 500, 0.5)], -0.7, airBus), band(pink, 0.93, [biq('bandpass', 560, 0.5)], 0.7, airBus)];
-    W.high = band(pink, 1.1, [biq('bandpass', 2200, 0.7), biq('lowpass', 5200, 0.5)], 0, airBus);
-    W.whistle = band(white, 1, [biq('bandpass', 1200, 11), biq('lowpass', 5000, 0.5)], 0, airBus);
-    // the tip of each wing under load (a hard turn, a pull out of a dive, a loop): the vortex coming off it, a thin whistle
-    // that climbs with the speed and the pull, out to its own side. (One, in the middle, on a slow machine.)
-    if (low()) W.tip = [band(white, 1, [biq('bandpass', 2600, 9), biq('lowpass', 7000, 0.5)], 0, airBus)];
-    else W.tip = [band(white, 1, [biq('bandpass', 2600, 9), biq('lowpass', 7000, 0.5)], -0.85, airBus), band(white, 0.97, [biq('bandpass', 2900, 9), biq('lowpass', 7000, 0.5)], 0.85, airBus)];
+    W.low = band(brown, 1, [biq('lowpass', 220, 0.3)], 0, airBus);
+    if (low()) W.mid = [band(pink, 1, [biq('bandpass', 380, 0.45), biq('lowpass', 1500, 0.5)], 0, airBus)];
+    else W.mid = [band(pink, 1, [biq('bandpass', 380, 0.45), biq('lowpass', 1500, 0.5)], -0.7, airBus), band(pink, 0.93, [biq('bandpass', 420, 0.45), biq('lowpass', 1500, 0.5)], 0.7, airBus)];
+    W.high = band(pink, 1.1, [biq('bandpass', 1000, 0.6), biq('lowpass', 2000, 0.5)], 0, airBus);
     W.rumble = band(brown, 0.5, [biq('lowpass', 80, 0.5)], 0, airBus);
-    W.fall = band(white, 1, [biq('bandpass', 700, 1.6), biq('lowpass', 5000, 0.5)], 0, airBus);
+    W.fall = band(pink, 1, [biq('bandpass', 600, 1.1), biq('lowpass', 2400, 0.5)], 0, airBus);
     // his fire: the roar (its waver is in the recording of it, never two oscillators beating), and the crackle of it on
     // each side — sparse, and dark enough to be wood and not static
     W.fire = band(roar, 1, [biq('lowpass', 480, 0.5)], 0, airBus);
@@ -369,8 +367,8 @@ export function createAudio() {
     if (!low()) W.crackle.push(band(crackle, 0.83, [biq('lowpass', 4200, 0.5)], 0.35, airBus));
     // his feathers: what the air does to them when it is not smooth
     // (and nothing of them above about 4 kHz: at speed, over half of them was up there, and it read as fizz)
-    if (low()) W.ruf = [band(ruffle, 1, [biq('bandpass', 2400, 0.6), biq('lowpass', 4200, 0.5)], 0, airBus)];
-    else W.ruf = [band(ruffle, 1, [biq('bandpass', 2400, 0.6), biq('lowpass', 4200, 0.5)], -0.6, airBus), band(ruffle, 1.13, [biq('bandpass', 2600, 0.6), biq('lowpass', 4200, 0.5)], 0.6, airBus)];
+    if (low()) W.ruf = [band(ruffle, 1, [biq('bandpass', 1600, 0.6), biq('lowpass', 2600, 0.5)], 0, airBus)];
+    else W.ruf = [band(ruffle, 1, [biq('bandpass', 1600, 0.6), biq('lowpass', 2600, 0.5)], -0.6, airBus), band(ruffle, 1.13, [biq('bandpass', 1750, 0.6), biq('lowpass', 2600, 0.5)], 0.6, airBus)];
     W.water = band(pink, 0.8, [biq('bandpass', 700, 0.6)], 0, ambBus);
     // (the spray and the rain: pink, in a band, and never at a steady level. They used to be white noise high-passed —
     //  two thirds of their energy over 4 kHz, flat, constant — and that is what static is.)
@@ -516,8 +514,8 @@ export function createAudio() {
     const peak = analyse(buf)?.gain || 1; buf = seamless(buf);
     const s = ctx.createBufferSource(), g = gain(0);
     s.buffer = buf; s.loop = true; s.playbackRate.value = 1;
-    const head = name === 'rainloop' ? biq('lowpass', 5200, 0.5) : g;   // (the recorded rain had two thirds of itself above 4 kHz: a hiss over everything in a storm)
-    if (head !== g) chain(s, head, g, ambBus); else chain(s, g, name === 'waterloop' ? ambBus : airBus);
+    const head = name === 'rainloop' ? biq('lowpass', 5200, 0.5) : name === 'windloop' ? biq('lowpass', 1100, 0.5) : name === 'diveloop' ? biq('lowpass', 650, 0.5) : g;   // (and the recorded wind and dive: as much of each between 1 and 4 kHz as under 400 Hz, which is a shhh over the music, and the dive has a whistle in it at 1.3 kHz. Only the body of them is kept)   // (the recorded rain had two thirds of itself above 4 kHz: a hiss over everything in a storm)
+    if (head !== g) chain(s, head, g, name === 'rainloop' ? ambBus : airBus); else chain(s, g, name === 'waterloop' ? ambBus : airBus);
     s.start(ctx.currentTime, Math.random() * buf.duration);
     loops[name] = { s, g, peak, head, on: true, off: 0 };
   }
@@ -891,15 +889,15 @@ export function createAudio() {
       nz(brown, { t, dur: 0.55 + k * 0.2, type: 'lowpass', f0: jit(520), f1: 110, a: 0.05, vol: 0.5 * (0.4 + k) });
       nz(pink, { t, dur: 0.5, f0: jit(1500, 0.1), f1: 320, q: 0.7, a: 0.04, vol: 0.2 * (0.4 + k), pan: -0.45 });
       nz(pink, { t: t + 0.012, dur: 0.5, f0: jit(1600, 0.1), f1: 340, q: 0.7, a: 0.04, vol: 0.2 * (0.4 + k), pan: 0.45 });
-      nz(ruffle, { t: t + 0.03, dur: 0.6, f0: 2600, f1: 1700, q: 0.6, a: 0.05, vol: 0.3 * (0.3 + k), rate: 1.3 });
+      nz(ruffle, { t: t + 0.03, dur: 0.6, f0: 1700, f1: 1100, q: 0.6, a: 0.05, vol: 0.3 * (0.3 + k), rate: 1.1 });
       if (k > 0.5) tn({ t, dur: 0.3, f0: 66, f1: 40, a: 0.04, vol: 0.2 * k, dest: subBus });
       kickRuffle(0.5 + 0.5 * k);
     },
     // a hard turn: the outside wing tearing its way round, the inside one shivering near its stall. side: -1 turning left, +1 right
     bank(side = 0, k = 0.6) {
       if (!ctx) return; const t = T(), s = clamp(+side || 0, -1, 1); k = clamp(k);
-      nz(pink, { t, dur: 0.6, f0: 520, f1: jit(1700, 0.1), f2: 460, tf: 0.4, q: 0.9, a: 0.22, vol: 0.24 * (0.4 + k), pan: -s * 0.7 });
-      nz(ruffle, { t: t + 0.05, dur: 0.5, f0: jit(2200, 0.1), f1: 1500, q: 0.7, a: 0.08, vol: 0.28 * (0.3 + k), pan: s * 0.6, rate: rnd(1, 1.3) });
+      nz(pink, { t, dur: 0.6, f0: 420, f1: jit(1100, 0.1), f2: 380, tf: 0.4, q: 0.9, a: 0.22, vol: 0.24 * (0.4 + k), pan: -s * 0.7 });
+      nz(ruffle, { t: t + 0.05, dur: 0.5, f0: jit(1500, 0.1), f1: 1000, q: 0.7, a: 0.08, vol: 0.24 * (0.3 + k), pan: s * 0.6, rate: rnd(0.9, 1.1) });
       nz(brown, { t, dur: 0.5, type: 'lowpass', f0: 160, f1: 380, f2: 120, tf: 0.5, a: 0.2, vol: 0.3 * k });
       kickRuffle(0.4 + 0.4 * k);
     },
@@ -919,9 +917,9 @@ export function createAudio() {
     // the wings folded for the stoop: the air closing round him, tightening, and the snap of the feathers shut
     stoop() {
       if (!ctx) return; const t = T();
-      nz(pink, { t, dur: 0.5, f0: jit(420), f1: jit(2600, 0.1), q: 1.5, a: 0.4, swell: true, vol: 0.3 });
+      nz(pink, { t, dur: 0.5, f0: jit(360), f1: jit(1300, 0.1), q: 1.2, a: 0.4, swell: true, vol: 0.3 });
       nz(brown, { t, dur: 0.45, type: 'lowpass', f0: 420, f1: 110, a: 0.03, vol: 0.4 });
-      nz(ruffle, { t: t + 0.02, dur: 0.14, f0: 3000, f1: 1600, q: 0.8, a: 0.004, vol: 0.34, rate: 1.6 });
+      nz(ruffle, { t: t + 0.02, dur: 0.14, f0: 1900, f1: 1100, q: 0.8, a: 0.004, vol: 0.3, rate: 1.2 });
       tn({ t: t + 0.05, dur: 0.5, f0: 90, f1: 52, a: 0.2, vol: 0.2, dest: subBus });
       kickRuffle(0.5);
     },
@@ -929,9 +927,9 @@ export function createAudio() {
     pullOut(k = 0.7) {
       if (!ctx) return; const t = T(); k = clamp(k);
       nz(brown, { t, dur: 0.9, type: 'lowpass', f0: 140, f1: jit(620), f2: 130, tf: 0.3, a: 0.12, vol: 0.6 * (0.4 + k) });
-      nz(pink, { t: t + 0.05, dur: 1.0, f0: jit(2400, 0.1), f1: 380, q: 0.8, a: 0.08, vol: 0.26 * (0.4 + k), pan: rnd(-0.2, 0.2) });
+      nz(pink, { t: t + 0.05, dur: 1.0, f0: jit(1400, 0.1), f1: 320, q: 0.8, a: 0.08, vol: 0.26 * (0.4 + k), pan: rnd(-0.2, 0.2) });
       tn({ t, dur: 0.6, f0: 58, f1: 36, a: 0.08, vol: 0.4 * k, dest: subBus });
-      nz(ruffle, { t: t + 0.1, dur: 0.7, f0: 2400, f1: 1500, q: 0.6, a: 0.1, vol: 0.26 * k, rate: 1.4 });
+      nz(ruffle, { t: t + 0.1, dur: 0.7, f0: 1600, f1: 1000, q: 0.6, a: 0.1, vol: 0.22 * k, rate: 1.1 });
       kickRuffle(0.7); kickFire(0.5);
     },
     // faster than the air can get out of the way: a double blow, close together, and the long tear after it
@@ -1402,13 +1400,11 @@ export function createAudio() {
     nearMiss(side = 0, k = 0.6, speed = 120, kind = 'rock', lead = 0.08) {
       if (!ctx) return; k = clamp(+k || 0); if (k < 0.05) return;
       const s = clamp(+side || 0, -1, 1), v = clamp(+speed || 0, 20, 400), ld = clamp(+lead || 0, 0.03, 0.3), t = T(), p = s * 0.85;
-      const up = clamp((SOUND_C + v * 0.45) / (SOUND_C - v * 0.45), 1.1, 2.4), after = clamp(22 / v, 0.07, 0.4), dur = ld + after;
-      const f0 = kind === 'tree' ? 1700 : kind === 'water' ? 1300 : kind === 'ground' ? 700 : 950, vol = (0.7 + 1.4 * k) * (0.45 + 0.55 * Math.min(1, v / 260));
+      const up = clamp((SOUND_C + v * 0.45) / (SOUND_C - v * 0.45), 1.1, 1.7), after = clamp(22 / v, 0.12, 0.4), dur = ld + after;
+      const f0 = kind === 'tree' ? 900 : kind === 'water' ? 800 : kind === 'ground' ? 520 : 650, vol = (0.3 + 0.6 * k) * (0.45 + 0.55 * Math.min(1, v / 260));   // (a soft push of air going by, under 1.5 kHz: at 4 kHz, ten times a second over a wood, it was a hiss)
       nz(pink, { t, dur, f0: f0 * up, f1: f0 * Math.sqrt(up), f2: f0 / up, tf: ld / dur, q: 0.8, a: ld, swell: true, vol, pan: p, rate: 1.2, dest: airBus });
       nz(brown, { t, dur: dur + 0.05, type: 'lowpass', f0: 380 * up, f1: 260, f2: 110, tf: ld / dur, a: ld, swell: true, vol: vol * (kind === 'tree' ? 0.35 : 0.8), pan: p * 0.6, dest: airBus });
-      if (kind === 'tree') nz(ruffle, { t: t + ld * 0.8, dur: 0.16 + after, f0: 2600, f1: 1500, q: 0.7, a: 0.01, vol: 0.3 * k, pan: p, rate: 1.4, dest: airBus });   // (and the leaves of it)
-      if (kind === 'water') nz(white, { t: t + ld * 0.7, dur: 0.12 + after, type: 'highpass', f0: 3000, a: 0.01, vol: 0.06 * k, pan: p * 0.5, lp: 8000, dest: airBus });   // (and the spray off it)
-      kickRuffle(0.2 + 0.3 * k);
+      kickRuffle(0.1 + 0.15 * k);
     },
     // ── his fire in the trees ── (the layer that never stops is audio.brush; these are its first touch and its last)
     // a burning wingtip going into leaves: they are torn aside, they catch, the twigs snap, and the flame takes a mouthful
@@ -1722,7 +1718,8 @@ export function createAudio() {
   // things he does, the detail under his hands and feet, and the game's own interface at the bottom. To move one sound
   // against the rest, change its number here (or, while listening, audio.levels.flap = 2).
   const LEVEL = {
-    flap: 3, flare: 1.5, bank: 11.5, ruffle: 13, settle: 10, stoop: 9.5, pullOut: 2, boom: -2, slipstream: 2, jetstream: 4.5,
+    flap: -2, flare: -1.5, bank: 7, ruffle: 8, settle: 10, stoop: 5.5, pullOut: -1, boom: -2,   // (his own wings: taken down 4–5 dB with the rest of his air, so a beat is felt under the music and not over it)
+    slipstream: 2, jetstream: 4.5,
     updraft: 4.5, dash: 5.5, ignite: 2, rebirth: -4.5, wingsOpen: 0, flameout: 4.5, wingsFail: -1, swoop: 5, roll: 0.5,
     land: -0.5, impact: -4.5, thud: -5, splash: -3, morph: 1, reveal: -0.5, teleport: 2, thunder: 0.5, ring: -1.5, zeus: -5,
     crack: -5, clack: -7, hiss: -1.5, whoomph: 1, kindle: 3, fanfare: 2, plop: -5.5, leaves: 3, surge: 2, step: 9, foot: 9.5,
@@ -2105,17 +2102,16 @@ export function createAudio() {
       fl.trans = sstep(0.72, 0.97, mach) * (1 - sstep(1, 1.08, mach));
       SON.sup += (sstep(0.99, 1.06, mach) - SON.sup) * (1 - Math.exp(-dt / 0.4));
       SON.hush = own ? Math.max(0, SON.hush - dt / 3.5) : 0;
-      SON.gph += dt * (0.8 + 2.2 * Math.min(1.8, speed / 160));   // (the quick gusts come quicker the faster he goes)
       // what is disturbing his feathers: a hard turn, a sudden change of speed (slowing most of all) or of climb, a gust
       // arriving, the ground close under him throwing the air back, leaves, another bird's wake, his own wingbeat
       const feathers = title || dead ? 0 : phoenix ? 1 : wings && air ? 0.6 : 0, tq = clamp((Math.abs(fl.turn) - 0.3) / 1.9) * clamp(0.25 + sp0);
       const near = s.alt !== undefined && s.alt !== null && Number.isFinite(+s.alt) ? clamp(1 - s.alt / 25) * sp0 * 0.15 : 0;
-      const raw = feathers ? clamp((flying ? 0.035 * sp0 + tq * 0.9 + Math.abs(fl.acc) / (fl.acc < 0 ? 130 : 240) + Math.abs(fl.dvy) / 170 + fl.gustD * 0.7 + near + (BR.amt || 0) * 0.4 + WK.cur * 0.5 + fl.pull * 0.6 + fl.trans * 0.45 : 0) + kick.flap * 0.4 + kick.ruffle, 0, 1.3) * feathers : 0;
+      const raw = feathers ? clamp((flying ? tq * 0.5 + Math.min(0.5, Math.abs(fl.acc) / Math.max(90, speed) * (fl.acc < 0 ? 0.6 : 0.3)) + Math.min(0.4, Math.abs(fl.dvy) / Math.max(90, speed) * 0.5) + fl.gustD * 0.5 + near + (BR.amt || 0) * 0.4 + WK.cur * 0.5 + fl.pull * 0.2 : 0) + kick.flap * 0.4 + kick.ruffle, 0, 1.3) * feathers : 0;   // (not his speed in itself, and not the shaking near the barrier: at a steady 300 m/s his feathers are still. A change of speed or of climb counts as a share of the speed he has: a great bird shedding 100 m/s from 900 is not being shaken)
       fl.turb += (raw - fl.turb) * (1 - Math.exp(-dt / (raw > fl.turb ? 0.04 : 0.3)));
       fl.flyT = own ? fl.flyT + dt : 0;
       // and the two things a wing does that are worth a sound of their own: thrown open to stop, and hauled round
       if (own && fl.flyT > 0.8 && st === 'play') {
-        if (fl.acc < -95 && sp0 > 0.3 && now > fl.flareT) { fl.flareT = now + 1.5; sfx.flare(clamp(-fl.acc / 260, 0.3, 1)); }
+        if (-fl.acc > Math.max(95, speed * 0.45) && sp0 > 0.3 && now > fl.flareT) { fl.flareT = now + 1.5; sfx.flare(clamp(-fl.acc / Math.max(260, speed * 1.2), 0.3, 1)); }   // (as a share of his speed: a great bird easing off from 900 m/s has not thrown its wings open)
         const q = Math.abs(fl.turn); if (fl.real && q > 1.5 && fl.pTq <= 1.5 && sp0 > 0.4 && now > fl.bankT) { fl.bankT = now + 1.1; sfx.bank(Math.sign(fl.turn), clamp((q - 1.1) / 1.6 * (0.5 + sp0 * 0.5), 0.3, 1)); }
         fl.pTq = q;
       }
@@ -2140,66 +2136,60 @@ export function createAudio() {
     if (dead) hold('dead', DUCK.dead, 1, 0.3, true);
     duckTick(now, dtT);
 
-    // ── air: the body of it, a band for each wing (the outside wing of a turn is the faster one: louder, and higher), the
-    //    hiss off the feather edges, the whistle of a dive, the pressure of real speed. Climbing, it is heavier and
-    //    darker; sinking, lighter. It gusts, and the gusts never come round the same way twice.
-    const airspeed = falling ? Math.max(speed, -vy) : speed, sp = clamp(airspeed / 160, 0, 1.8);
+    // ── air. Rebuilt to sit under the soundtrack. (Measured before, his own air alone: −45 dBA at a glide, −28 at 330 m/s,
+    //    −26 in a dive, against a soundtrack that arrives at about −34: the wind was the loudest thing in a fast flight by
+    //    6–12 dB, and 9–12% of it was above 2 kHz.) Now there is one measure of his speed, v, and it levels off: 0.34 at a
+    //    glide, 0.5 at a cruise, 0.85 at 320 m/s, 1 by 600 and no more after that however fast, or large, the bird. Every
+    //    level and every pitch follows v, so nothing climbs for ever. Past the speed of sound the air thins and goes smooth,
+    //    as it does. The whole of it at its loudest comes out about ten decibels under the music: a bed, never the subject.
+    const airspeed = falling ? Math.max(speed, -vy) : speed, sp = clamp(airspeed / 160, 0, 1.8), v = 1 - Math.exp(-airspeed / 170);
     const g1 = 0.6 * wander(clock * 0.33, 11) + 0.28 * wander(clock * 0.91, 23) + 0.12 * wander(clock * 2.3, 37);
     const g2 = 0.6 * wander(clock * 0.27, 53) + 0.28 * wander(clock * 0.73, 67) + 0.12 * wander(clock * 1.9, 79);
     const gust = clamp(+s.wind || 0), top = s.summit ? 1 : 0, hush = realmUnder ? 0.45 : 1, bank = clamp(fl.bank, -1, 1), turb = fl.turb * flyAmt;
-    const climb = flying ? clamp(vy / 45, -1, 1) : 0, heavy = 1 + 0.25 * Math.max(0, climb), tone = 1 - 0.16 * Math.max(0, climb) + 0.08 * Math.max(0, -climb);
+    const climb = flying ? clamp(vy / 45, -1, 1) : 0, heavy = 1 + 0.2 * Math.max(0, climb), tone = 1 - 0.14 * Math.max(0, climb) + 0.06 * Math.max(0, -climb);
     // (where a recording carries it, the generated layers stay underneath as body, not the sound itself)
-    const kW = loops.windloop ? 0.5 : 1, kF = loops.fallloop ? 0.45 : 1, kX = loops.fireloop ? 0.55 : 1, kR = loops.rainloop ? 0.35 : 1, kA = loops.waterloop ? 0.5 : 1;
-    // (past the speed of sound the air round him goes smooth, less gusty and less of a roar; for a few seconds after he
-    //  goes through it, quieter still, the boom left behind him. The load on the wings and the shaking near the barrier,
-    //  pull and trans, are worked out every frame above.)
-    const sup = SON.sup * flyAmt, qh = (1 - 0.8 * sstep(0, 0.6, SON.hush)) * (1 - 0.22 * sup), g1s = lerp(g1, 0.55, sup * 0.6), g2s = lerp(g2, 0.55, sup * 0.6);
-    const pull = fl.pull * flyAmt, trans = fl.trans * flyAmt, bite = sstep(0.6, 1.6, sp) * (1 - 0.5 * sup), gq = wander(SON.gph, 101);
-    P(W.low.g.gain, (0.05 + top * 0.13 + (title ? 0.07 : 0) + sp * 0.28 * heavy + gust * 0.15) * (0.55 + 0.45 * g1s) * hush * kW * qh, 0.25);
-    P(W.low.f.frequency, (200 + sp * 260 + top * 60 + g1 * 60) * tone, 0.4);
+    const kW = loops.windloop ? 0.6 : 1, kF = loops.fallloop ? 0.45 : 1, kX = loops.fireloop ? 0.55 : 1, kR = loops.rainloop ? 0.35 : 1, kA = loops.waterloop ? 0.5 : 1;
+    // (past the speed of sound: thinner, with less gusting in it; for a few seconds after he goes through, quieter still)
+    const sup = SON.sup * flyAmt, qh = (1 - 0.8 * sstep(0, 0.6, SON.hush)) * (1 - 0.4 * sup), g1s = lerp(g1, 0.55, sup * 0.7), g2s = lerp(g2, 0.55, sup * 0.7);
+    const pull = fl.pull * flyAmt, trans = fl.trans * flyAmt, fv = flying ? v : 0, AIR = 0.27;   // (AIR: the one number that moves all of his air against everything else)
+    P(W.low.g.gain, (0.03 + top * 0.4 + (title ? 0.22 : 0) + fv * 0.3 * heavy + (falling ? v * 0.45 : 0) + gust * 0.2 + pull * 0.06) * (0.6 + 0.4 * g1s) * hush * kW * qh * AIR, 0.3);
+    P(W.low.f.frequency, (150 + v * 210 + top * 60 + g1 * 40) * tone, 0.5);
     W.mid.forEach((m, k) => {
-      const g = k ? g2s : g1s, side = W.mid.length > 1 ? (k ? 1 : -1) : 0, lean = side * bank * (0.45 + 0.3 * pull);   // (the outside wing of a turn the louder, more so the harder he pulls)
-      P(m.g.gain, (0.03 + top * 0.05 + sp * 0.34 + gust * 0.14 + turb * 0.05) * (0.5 + 0.5 * g) * (1 - lean) * hush * kW * qh, 0.2);
-      P(m.f.frequency, (340 + k * 60 + sp * 720 + g * 130 - top * 60) * tone * (1 - side * bank * 0.16), 0.3);
+      const g = k ? g2s : g1s, side = W.mid.length > 1 ? (k ? 1 : -1) : 0, lean = side * bank * (0.4 + 0.2 * pull);   // (the outside wing of a turn the louder)
+      P(m.g.gain, (0.015 + top * 0.16 + fv * 0.2 + (falling ? v * 0.22 : 0) + gust * 0.18 + turb * 0.03) * (0.55 + 0.45 * g) * (1 - lean) * hush * kW * qh * AIR, 0.25);
+      P(m.f.frequency, (300 + k * 40 + v * 380 + g * 70 - top * 40) * tone * (1 - side * bank * 0.1), 0.4);
     });
-    // (the edge of it: at speed it bites, in quick gusts that come quicker the faster he goes, and brighter)
-    bed(W.high, (sp * sp * 0.12 + turb * 0.04) * (0.6 + 0.4 * g2s) * (1 - 0.35 * bite + 0.7 * bite * gq) * (1 + 0.35 * sup) * hush * qh, 0.12);
-    P(W.high.f.frequency, 1800 + sp * 900 + sp * sp * 380 + turb * 500 + bite * gq * 600, 0.2);
+    // (the sheen: only how fast the air is going by, soft, and still under 1.5 kHz at any speed)
+    bed(W.high, (fv * fv * 0.07 + turb * 0.012) * (0.65 + 0.35 * g2s) * hush * qh * AIR, 0.25);
+    P(W.high.f.frequency, 800 + v * 520 + turb * 120, 0.3);
     const dive = s.diving ? clamp((speed - 150) / 160) : 0;
-    bed(W.whistle, dive * 0.38 * (0.6 + 0.4 * g1) * qh, 0.3);
-    P(W.whistle.f.frequency, 900 + speed * 4 + g2 * 120 + (wander(clock * 3.1, 91) - 0.5) * 70, 0.3);
-    // (the wingtips under load: the outside one of a turn the louder; never in lean, they are only an edge)
-    W.tip.forEach((m, k) => {
-      const side = W.tip.length > 1 ? (k ? 1 : -1) : 0, out = 1 - side * bank * 0.7;
-      bed(m, LEAN.on || title || dead ? 0 : pull * (0.05 + 0.16 * Math.min(sp, 1.5)) * out * (0.75 + 0.25 * (k ? g1 : g2)) * hush * qh, 0.08);
-      if (m.on) P(m.f.frequency, Math.min(7000, (1700 + k * 240 + airspeed * 5 + fl.g * 40) * (0.97 + 0.06 * wander(clock * 4.3, 113 + k))), 0.08);
-    });
-    bed(W.rumble, (clamp((airspeed - 120) / 190) * 0.4 + (s.boost && flying ? 0.07 : 0)) * qh + pull * 0.18 + trans * 0.22, 0.2);
+    bed(W.rumble, ((clamp((airspeed - 120) / 190) * 0.2 + (s.boost && flying ? 0.04 : 0)) * qh + pull * 0.08 + trans * 0.04 + dive * 0.08) * AIR, 0.3);
     const fl_ = falling ? clamp(-vy / 60) : 0;
-    bed(W.fall, (falling ? 0.03 + fl_ * 0.2 : 0) * kF, 0.2);
-    P(W.fall.f.frequency, 500 + fl_ * 1800, 0.3);
-    // ── feathers: the inside wing of a turn, slow and near its stall, is the one that flutters most
+    bed(W.fall, (falling ? 0.02 + fl_ * 0.12 : 0) * kF, 0.2);
+    P(W.fall.f.frequency, 420 + fl_ * 700, 0.3);
+    // ── feathers: the inside wing of a turn, slow and near its stall, is the one that flutters most. (Heard when something
+    //    shakes them — a beat, a hard turn, a gust, leaves — and not as a layer of their own over a steady flight.)
     const plume = title || dead ? 0 : phoenix ? 1 : wings && air ? 0.6 : 0;
     W.ruf.forEach((m, k) => {
       const side = W.ruf.length > 1 ? (k ? 1 : -1) : 0;
-      bed(m, plume * fl.turb * (0.75 + 0.25 * (k ? g1 : g2)) * (1 + side * bank * 0.35) * 0.9, 0.05);
-      P(m.f.frequency, Math.min(2900, (wings ? 1300 : 1700) + sp * 1000 + fl.turb * 500), 0.2);   // (no higher than about 3 kHz: above that, at speed, a flutter was a fizz: over half of it above 4 kHz)
-      P(m.s.playbackRate, m.rate * Math.min(1.45, 0.8 + sp * 0.45 + fl.turb * 0.35), 0.2);
+      bed(m, plume * fl.turb * (0.75 + 0.25 * (k ? g1 : g2)) * (1 + side * bank * 0.35) * 0.4, 0.06);
+      P(m.f.frequency, Math.min(1900, (wings ? 1200 : 1400) + v * 300 + fl.turb * 250), 0.2);
+      P(m.s.playbackRate, m.rate * Math.min(1.2, 0.8 + v * 0.25 + fl.turb * 0.2), 0.2);
     });
     // ── fire: his own. It roars with speed, is torn harder the faster he goes, gasps on every wingbeat, and takes a
     //    mouthful whenever it finds something to burn
     const fireOn = !title && !dead, kf = kick.flap * 0.5 + kick.fire;
-    bed(W.fire, (!fireOn ? 0 : s.burning ? 0.5 : phoenix ? 0.07 + flame * 0.1 + sp * 0.09 + kf * 0.1 : wings && air ? 0.04 : 0) * kX * 0.4, 0.2);
-    if (W.fire.on) { P(W.fire.f.frequency, 360 + sp * 480 + (s.burning ? 500 : 0) + kf * 260, 0.3); P(W.fire.s.playbackRate, 0.9 + Math.min(sp, 1.4) * 0.3 + kf * 0.1, 0.4); }   // (torn faster, the faster he goes)
+    bed(W.fire, (!fireOn ? 0 : s.burning ? 0.5 : phoenix ? 0.03 + flame * 0.04 + v * 0.035 + kf * 0.1 : wings && air ? 0.03 : 0) * kX * 0.4, 0.2);   // (his fire at rest was the floor under everything: −40 dB on its own, as loud as the air at a glide. Half that now; it still gasps on a wingbeat)
+    if (W.fire.on) { P(W.fire.f.frequency, 340 + v * 260 + (s.burning ? 500 : 0) + kf * 240, 0.3); P(W.fire.s.playbackRate, 0.9 + v * 0.25 + kf * 0.1, 0.4); }   // (torn faster, the faster he goes, up to a point)
     // (his own crackle is heard when the fire is worked — a wingbeat, the boost, something caught — and hardly between: on
     //  all the time, twenty snaps a second, it was the static heard all through a flight)
-    const fc = !fireOn ? 0 : s.burning ? 0.4 : phoenix ? 0.025 + flame * 0.03 + kf * 0.16 + (s.boost ? 0.04 : 0) : wings ? 0.03 : 0;
-    W.crackle.forEach((m, k) => { bed(m, fc * (k ? 1.1 : 1.4), 0.3); if (m.on) P(m.s.playbackRate, m.rate * (0.92 + sp * 0.25), 0.5); });
+    const fc = !fireOn ? 0 : s.burning ? 0.4 : phoenix ? 0.012 + flame * 0.014 + kf * 0.12 + (s.boost ? 0.015 : 0) : wings ? 0.02 : 0;
+    W.crackle.forEach((m, k) => { bed(m, fc * (k ? 1.1 : 1.4), 0.3); if (m.on) P(m.s.playbackRate, m.rate * (0.92 + v * 0.2), 0.5); });
     // ── wings as a man; and his own, as a bird, in the broken air behind another
     if (now > WK.until) WK.tgt = 0; WK.cur += (WK.tgt - WK.cur) * (1 - Math.exp(-dtT / 0.25)); if (WK.cur < 0.003) WK.cur = 0;
-    const buf = wings && air && !dead, wk = dead || title ? 0 : WK.cur, gb = dead || title ? 0 : pull * (0.18 + 0.3 * Math.min(sp, 1.4)) + trans * 0.4;   // (and his own, shaken by a hard pull, or by the air piling up in front of him near the speed of sound)
-    bed(W.buffet, Math.max(buf ? 0.25 + sp * 0.5 : 0, wk * (0.25 + sp * 0.3), gb), 0.15);
-    if (buf || wk > 0 || gb > 0.002) { P(W.buffet.lfo.frequency, 7 + sp * 9 + g1 * 2 + wk * 5 + pull * 8 + trans * 10, 0.3); P(W.buffet.f.frequency, 170 + sp * 160 + pull * 60, 0.3); if (W.buffet.p) P(W.buffet.p.pan, -bank * 0.55 * pull, 0.15); }
+    const buf = wings && air && !dead, wk = dead || title ? 0 : WK.cur, gb = dead || title ? 0 : pull * 0.07;   // (and his own, a little, under a hard pull. Not near the speed of sound any more: a big bird lives there, and a rattle that never stops is static)
+    bed(W.buffet, Math.max(buf ? 0.16 + v * 0.22 : 0, wk * (0.16 + v * 0.16), gb), 0.2);
+    if (buf || wk > 0 || gb > 0.002) { P(W.buffet.lfo.frequency, 6 + v * 5 + g1 * 2 + wk * 3 + pull * 3, 0.3); P(W.buffet.f.frequency, 150 + v * 110 + pull * 30, 0.3); if (W.buffet.p) P(W.buffet.p.pan, -bank * 0.55 * pull, 0.15); }
     // ── water
     // (skimming it, he hisses: fire on water; inside it, everything else goes dull)
     const wet = realmUnder || title ? 0 : clamp(+s.water || 0), wave = Math.pow(0.5 + 0.5 * Math.sin(clock * 0.9 + Math.sin(clock * 0.23) * 2), 2);
@@ -2212,10 +2202,10 @@ export function createAudio() {
     // ── the recorded beds: wind round him (harder, and higher, the faster he goes), the dive's roar, the rush of a fall,
     //    his fire, the storm's rain, water lapping nearby. Pitch rides speed so a recording never sounds like a recording.
     const muffle = sub > 0.5 ? 0.25 : 1;
-    loopSet('windloop', dead ? 0 : (flying ? 0.16 + sp * 0.6 : top * 0.4 + gust * 0.3 + (title ? 0.2 : 0)) * (0.62 + 0.38 * g1s) * hush * muffle * qh, 0.84 + Math.min(sp, 1.4) * 0.26 + g2 * 0.04);
-    loopSet('diveloop', dead ? 0 : dive * (0.75 + 0.35 * g2) * muffle, 0.88 + dive * 0.24);
-    loopSet('fallloop', dead ? 0 : (falling ? 0.12 + fl_ * 1.0 : 0) * muffle, 0.9 + fl_ * 0.22);
-    loopSet('fireloop', (!fireOn ? 0 : s.burning ? 0.95 : phoenix ? (0.16 + flame * 0.24 + sp * 0.14 + kf * 0.1) * muffle : wings && air ? 0.1 : 0) * 1.3, 0.94 + Math.min(sp, 1.2) * 0.12);
+    loopSet('windloop', dead ? 0 : (flying ? 0.1 + v * 0.5 : top * 1.25 + gust * 0.95 + (title ? 0.6 : 0)) * (0.62 + 0.38 * g1s) * hush * muffle * qh * AIR, 0.84 + v * 0.2 + g2 * 0.04);
+    loopSet('diveloop', dead ? 0 : dive * (0.5 + 0.25 * g2) * muffle * qh * AIR, 0.86 + dive * 0.14);
+    loopSet('fallloop', dead ? 0 : (falling ? 0.1 + fl_ * 0.7 : 0) * muffle, 0.9 + fl_ * 0.16);
+    loopSet('fireloop', (!fireOn ? 0 : s.burning ? 0.95 : phoenix ? (0.16 + flame * 0.24 + v * 0.1 + kf * 0.1) * muffle : wings && air ? 0.1 : 0) * 1.3, 0.94 + v * 0.1);
     loopSet('rainloop', rain * 0.95);
     loopSet('waterloop', wet * (0.5 + 0.5 * wave) * (sub > 0.5 ? 0 : 1));
     if (subF) P(subF.frequency, sub > 0.5 ? 620 : 20000, sub > 0.5 ? 0.12 : 0.35);
