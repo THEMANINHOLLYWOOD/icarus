@@ -143,6 +143,9 @@
 - [ ] **New, the gods' doors:** in the corridors, every god's door has a frame in their colour, their sign over it, and their cloth run out across the floor.
 - [ ] **New, the garden and the Round Walk:** east of the Sacred Way, a round lawn with a fountain and twelve golden-apple trees, each with its god's stone. A paved walk with lamps goes round the whole house: garden to amphitheatre up the east side, Great Hall to windmills up the west, and across the back.
 
+- [ ] **New, in the `Sculpted` look only:** turf is written in strokes that lean with the wind crossing it, and flat water in waves (`~` and `-`) that move. Near things only. Classic is unchanged.
+- [ ] **New, a ringed world from its ground:** its ring across the sky is grains of stone, like the rings from space, not a smooth band.
+
 ## Devices (never tested on real hardware, so worth a look)
 - [ ] **Phone:** touch and tilt, the one ICARUS menu button, two fingers to blow wind.
 - [ ] **New, phone sharpness:** letters are drawn on the phone's own pixels (3x on most phones), so everything should look crisper. If it gets choppy, it drops back to 2x by itself.

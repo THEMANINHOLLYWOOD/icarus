@@ -5252,7 +5252,7 @@ const postMat = new THREE.ShaderMaterial({
     tName: { value: null }, uNameNs: { value: new Float32Array(9).fill(7) }, uNameW: { value: 2 },
     uNear: { value: 0.3 }, uFar: { value: 14000 }, uEdge: { value: 1 }, uLineFar: { value: 1e5 }, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(1, 0.75, 0.45) }, uHeat: { value: 0 }, uGlow: { value: 0 },
     uTint: { value: new THREE.Color(1, 1, 1) }, uFade: { value: 1 }, uVeil: { value: 0 }, uBarPx: { value: 0 }, uVeilCol: { value: new THREE.Color(0, 0, 0) }, uWarp: { value: 0 }, uLight: { value: 0 }, uSpeed: { value: 0 }, uDanger: { value: 0 }, uDof: { value: 0 }, uSea: { value: 0 }, uSeaNear: { value: 0 }, uSeaLo: { value: new THREE.Color(0.02, 0.17, 0.4) }, uSeaHi: { value: new THREE.Color(0.22, 0.8, 0.98) }, uSeaMul: { value: new THREE.Color(0.4, 0.86, 1.22) }, uVib: { value: 1 }, tBlur: { value: null }, uTime: worldFx.uTime,
-    tCells: { value: null }, tCells2: { value: null }, uCells: { value: new THREE.Vector2(1, 1) }, uRelief: { value: 6 }, uLit: { value: 0 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uProj: { value: new THREE.Vector2(1, 1) }, uHaze: { value: new THREE.Color(0.6, 0.7, 0.8) },
+    tCells: { value: null }, tCells2: { value: null }, uCells: { value: new THREE.Vector2(1, 1) }, uRelief: { value: 6 }, uLit: { value: 0 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uProj: { value: new THREE.Vector2(1, 1) }, uHaze: { value: new THREE.Color(0.6, 0.7, 0.8) }, uUpV: { value: new THREE.Vector3(0, 1, 0) }, uTilde: { value: glyphs.chars.indexOf('~') },
     uGlitch: { value: 0 }, uStTint: { value: new THREE.Color(1, 1, 1) }, uStA: { value: new THREE.Vector4(0, 1, 1, 1) }, uStB: { value: new THREE.Vector4(1, 1, 0, 0) }, tUI: { value: null }, tChars: { value: null }, uUiOn: { value: 0 }, uUiK: { value: 1 }, uUiN: { value: new THREE.Vector2(1, 1) }, tUI2: { value: null }, uUi2On: { value: 0 }, uUi2N: { value: new THREE.Vector2(1, 1) }, uWt: { value: [new THREE.Color(1, 0.9, 0.7), new THREE.Color(1, 0.7, 0.35), new THREE.Color(0.4, 0.2, 0.08)] }, uSayCol: { value: new THREE.Color(1, 0.7, 0.35) }, uUiCol: { value: [new THREE.Color(1, 0.54, 0.23), new THREE.Color(1, 0.85, 0.66), new THREE.Color(0.42, 0.15, 0.03)] }, uMk: { value: Array.from({ length: 6 }, () => new THREE.Color(0.75, 0.9, 1)) }, uVisOn: { value: 0 } },   // (uVisOn: a visitor from BURNING STUDIO MUSIC is in the picture, drawn in their own 8-bit: see XO)
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: `
@@ -5515,10 +5515,12 @@ const CELL_GLSL = `
     float invZ(vec2 uv){ float z = texture2D(tDepth, uv).r * 2.0 - 1.0; return (uFar + uNear - z * (uFar - uNear)) / (2.0 * uNear * uFar); }
     float skyAt(vec2 uv){ return step(0.99995, texture2D(tDepth, uv).r); }`;
 const cellMat = new THREE.ShaderMaterial({
-  uniforms: { tScene: PU.tScene, tDepth: PU.tDepth, uRes: PU.uRes, uCell: PU.uCell, uNear: PU.uNear, uFar: PU.uFar, uEdge: PU.uEdge, uGlow: PU.uGlow, uRelief: PU.uRelief, uGA: PU.uGA, uGB: PU.uGB, uEdgeIdx: PU.uEdgeIdx, uLineFar: PU.uLineFar, uLit: PU.uLit, uSunV: PU.uSunV, uProj: PU.uProj, uHaze: PU.uHaze },
+  uniforms: { tScene: PU.tScene, tDepth: PU.tDepth, uRes: PU.uRes, uCell: PU.uCell, uNear: PU.uNear, uFar: PU.uFar, uEdge: PU.uEdge, uGlow: PU.uGlow, uRelief: PU.uRelief, uGA: PU.uGA, uGB: PU.uGB, uEdgeIdx: PU.uEdgeIdx, uLineFar: PU.uLineFar, uLit: PU.uLit, uSunV: PU.uSunV, uProj: PU.uProj, uHaze: PU.uHaze, uUpV: PU.uUpV, uTilde: PU.uTilde, uTime: PU.uTime },
   vertexShader: `void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: CELL_GLSL + `
-    uniform vec3 uGA[${glyphs.total}], uGB[${glyphs.total}]; uniform vec4 uEdgeIdx; uniform float uLineFar, uLit; uniform vec3 uSunV, uHaze; uniform vec2 uProj;
+    uniform vec3 uGA[${glyphs.total}], uGB[${glyphs.total}]; uniform vec4 uEdgeIdx; uniform float uLineFar, uLit, uTilde, uTime; uniform vec3 uSunV, uHaze, uUpV; uniform vec2 uProj;
+    float h21c(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vnc(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21c(i), h21c(i + vec2(1.0, 0.0)), f.x), mix(h21c(i + vec2(0.0, 1.0)), h21c(i + vec2(1.0, 1.0)), f.x), f.y); }
     vec3 vpos(vec2 uv){ float z = 1.0 / max(invZ(uv), 1e-7); return vec3((uv * 2.0 - 1.0) * uProj * z, -z); }   // (where that point of the picture is, from the eye)
     void main(){
       vec2 cell = floor(gl_FragCoord.xy), st = uCell / uRes, c0 = (cell + 0.5) * st;
@@ -5542,10 +5544,10 @@ const cellMat = new THREE.ShaderMaterial({
       // the light (a look with light in it: see LOOK0). How this cell's surface faces, from the depth on either side of it
       // (the nearer side, so a silhouette is not taken for a slope); the sun on it or not; what stands close in front of it;
       // and how much air is between it and the eye.
-      float LF = 1.0, AIR = 0.0, KEY = 0.5, dEye = 0.0;
+      float LF = 1.0, AIR = 0.0, KEY = 0.5, dEye = 0.0; vec3 NRM = vec3(0.0, 0.0, 1.0);
       if (uLit > 0.0 && sky < 0.5 && who < 0.5) {
         vec2 ex = vec2(st.x, 0.0), ey = vec2(0.0, st.y); vec3 Pc = vpos(c0), a1 = vpos(c0 + ex) - Pc, a2 = Pc - vpos(c0 - ex), b1 = vpos(c0 + ey) - Pc, b2 = Pc - vpos(c0 - ey);
-        vec3 n = normalize(cross(abs(a1.z) < abs(a2.z) ? a1 : a2, abs(b1.z) < abs(b2.z) ? b1 : b2)); if (n.z < 0.0) n = -n;
+        vec3 n = normalize(cross(abs(a1.z) < abs(a2.z) ? a1 : a2, abs(b1.z) < abs(b2.z) ? b1 : b2)); if (n.z < 0.0) n = -n; NRM = n;
         dEye = -Pc.z; KEY = smoothstep(-0.3, 0.85, dot(n, uSunV));
         float z0 = invZ(c0), ao = 0.0;
         for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854 + 0.4; vec2 o = vec2(cos(a), sin(a)) * st * (i < 4 ? 2.0 : 5.0); float rel = (invZ(c0 + o) - z0) / z0; ao += smoothstep(0.015, 0.12, rel) * smoothstep(0.9, 0.3, rel); }
@@ -5591,6 +5593,21 @@ const cellMat = new THREE.ShaderMaterial({
             float a = mod(atan(lg.y / uCell.y, lg.x / uCell.x) + 3.14159, 3.14159);
             idx = a < 0.3927 || a > 2.7489 ? uEdgeIdx.x : a < 1.1781 ? uEdgeIdx.w : a < 1.9635 ? uEdgeIdx.z : uEdgeIdx.y;
             line = 1.0; s = clamp(s * 1.1 + 0.03, 0.0, 1.0);
+          }
+        }
+      }
+      // The world in its own hand (a look with light in it). Turf, and anything else green that lies open to the sky, is
+      // written in strokes that lean with the wind going over it: \ | /, a slow wave of it crossing the hill. Water that
+      // lies flat is written in waves, ~ and -, moving. Near things only; far off the letters are what they always were.
+      if (uLit > 0.5 && uTilde > -1.5 && sky < 0.5 && who < 0.5 && hot < 0.5 && line < 0.5 && dEye > 5.0 && dEye < 1100.0) {
+        float up = dot(NRM, uUpV), mx = max(raw.r, max(raw.g, raw.b)), mn = min(raw.r, min(raw.g, raw.b));
+        if (up > 0.5 && (mx - mn) > 0.2 * mx && h21c(cell + 3.7) < smoothstep(1100.0, 600.0, dEye)) {
+          if (raw.g > raw.r * 1.06 && raw.g > raw.b * 1.2 && l > 0.14) {
+            float w = vnc(cell * vec2(0.06, 0.1) + vec2(-uTime * 0.34, uTime * 0.08)) * 2.0 - 1.0 + (h21c(cell) - 0.5) * 0.5;
+            idx = w < -0.2 ? uEdgeIdx.w : w > 0.2 ? uEdgeIdx.y : uEdgeIdx.x; s = clamp(s * 1.1, 0.0, 1.0);
+          } else if (uTilde >= 0.0 && up > 0.8 && raw.b > raw.r * 1.18 && raw.b > raw.g * 0.96) {
+            float w = vnc(cell * vec2(0.12, 0.5) + vec2(uTime * 0.22, -uTime * 0.05));
+            idx = w > 0.42 ? uTilde : uEdgeIdx.z; s = clamp(s * (1.0 + 0.16 * step(0.62, w)), 0.0, 1.0);
           }
         }
       }
@@ -5760,7 +5777,7 @@ function present(sc, cam) {
   if (dbgCam.fog) { scene.fog.near = dbgCam.fog * 0.3; scene.fog.far = dbgCam.fog; }   // (tests: see further)
   renderer.setRenderTarget(rt); renderer.render(sc, cam);
   if (postMat.uniforms.uLit.value > 0) { const P = postMat.uniforms, th = Math.tan((cam.fov || 55) * Math.PI / 360), sp = sc === scene;
-    P.uProj.value.set(th * (cam.aspect || 1), th); P.uSunV.value.copy(sp ? sunDir : CZ_SUN).transformDirection(cam.matrixWorldInverse); if (sp && scene.fog) P.uHaze.value.copy(scene.fog.color); else P.uHaze.value.setRGB(-1, -1, -1); }
+    P.uProj.value.set(th * (cam.aspect || 1), th); P.uSunV.value.copy(sp ? sunDir : CZ_SUN).transformDirection(cam.matrixWorldInverse); if (sp) P.uUpV.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse); else P.uUpV.value.set(0, 0, 0); if (sp && scene.fog) P.uHaze.value.copy(scene.fog.color); else P.uHaze.value.setRGB(-1, -1, -1); }
   if (asciiOn) { renderer.setRenderTarget(cellRT); renderer.render(cellScene, postCam); renderer.setRenderTarget(cellRT2); renderer.render(cellFxScene, postCam); }
   const P = postMat.uniforms;
   if (asciiOn && P.uDof.value > 0) softPass();
@@ -5823,7 +5840,7 @@ function lookApply(L, say, keep = true) {
   // the sheet, set in its characters (a short set is gone through again and again to fill the sheet; the four strokes that draw outlines keep their places at the end)
   { const ramp = L.glyphs ? [...L.glyphs] : null, n = glyphs.total; let set;
     if (!ramp) set = GLYPH0; else { const body = n - (L.edges ? 4 : 0), a = []; for (let i = 0; i < body; i++) a.push(ramp[Math.min(ramp.length - 1, Math.floor(i * ramp.length / body))]); set = a.join('') + (L.edges ? '|/-\\' : ''); }
-    buildGlyphs(set, GFONT[L.font], glyphs); A3.u.r.value = ramp ? glyphs.total - (L.edges ? 5 : 1) : 33; postMat.uniforms.uEdge.value = L.edges ? 1 : 0; }
+    buildGlyphs(set, GFONT[L.font], glyphs); A3.u.r.value = ramp ? glyphs.total - (L.edges ? 5 : 1) : 33; postMat.uniforms.uEdge.value = L.edges ? 1 : 0; postMat.uniforms.uTilde.value = L.edges ? glyphs.chars.indexOf('~') : -2; }   // (uTilde: where the wave is on the sheet; -2: this look has no strokes to write turf and water with)
   const U = postMat.uniforms; U.uStTint.value.setRGB(L.tint[0], L.tint[1], L.tint[2]); U.uStA.value.set(L.mono, L.sat, L.con, L.bri); U.uStB.value.set(L.tile, L.ink, L.invert, L.scan); U.uGlow.value = tier.glow * L.glow; U.uLit.value = L.light || 0;
   if (keep) try { localStorage.setItem('icarus.look', JSON.stringify(L)); } catch {}
   resize(); if (say) toast(`LOOK · ${L.name.toUpperCase()}`); if (LOOK.open) lookPanel();
@@ -42782,7 +42799,8 @@ const PL_SFS = `uniform vec3 uZen, uHor, uLow, uSun, uSunC, uRingN; uniform floa
     c = mix(c, uLow, smoothstep(0.0, -0.3, y));
     if (uBand > 0.0) c *= 1.0 - uBand * 0.22 * (sin(y * 34.0 + sin(d.x * 3.0 + d.z * 2.0 + uTime * 0.03) * 2.2) * 0.5 + 0.5);
     float s = max(dot(d, uSun), 0.0); c += uSunC * (pow(s, 700.0) * 5.0 + pow(s, 10.0) * 0.3);
-    if (uRing > 0.0) { float rr = abs(dot(d, uRingN)); c += vec3(0.95, 0.88, 0.74) * uRing * smoothstep(0.03, 0.008, rr) * smoothstep(-0.02, 0.12, y) * (0.55 + 0.45 * sin(dot(d, normalize(cross(uRingN, vec3(0.0, 1.0, 0.0)))) * 80.0)); }
+    if (uRing > 0.0) { float rr = abs(dot(d, uRingN)); vec3 t1 = normalize(cross(uRingN, vec3(0.0, 1.0, 0.0))), t2 = cross(uRingN, t1); vec2 gi = floor(vec2(atan(dot(d, t1), dot(d, t2)) * 150.0, rr * 420.0)); float gh = fract(sin(dot(gi, vec2(127.1, 311.7))) * 43758.5453);
+      c += vec3(0.95, 0.88, 0.74) * uRing * smoothstep(0.036, 0.01, rr) * smoothstep(-0.02, 0.12, y) * step(0.48, gh) * (0.45 + 1.0 * fract(gh * 91.7)); }   // (its ring, from the ground: grains of stone across the sky, as it is from space: see CZ_RFS)
     gl_FragColor = vec4(mix(c, vec3(0.004, 0.006, 0.016), uUp), 1.0); }`;
 const PL_WVS = `uniform vec2 uOff; varying vec3 vV; varying vec2 vP; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; vP = position.xz + uOff; gl_Position = projectionMatrix * mv; }`;
 const PL_WFS = `uniform vec3 uDeep, uSky, uSunV, uUpV, uFog, uGlow; uniform float uFogN, uFogF, uTime; varying vec3 vV; varying vec2 vP;
