@@ -146,6 +146,18 @@
 - [ ] **New, in the `Sculpted` look only:** turf is written in strokes that lean with the wind crossing it, and flat water in waves (`~` and `-`) that move. Near things only. Classic is unchanged.
 - [ ] **New, a ringed world from its ground:** its ring across the sky is grains of stone, like the rings from space, not a smooth band.
 
+## The great birds, fast and high (1 December)
+
+Tested without sound in a hidden browser, by the numbers and by screenshots. Nobody has watched them fly yet.
+
+- [ ] **Changed, the great birds really fly:** each has a figure of eight of its own over the country, twenty kilometres and more long, and goes round it at 570 to 820 metres a second, a lap in a minute and a half or two. They cruise 1.5 to 4 km above the top of the sky you can fly in, with a wingbeat every three to five seconds. From the ground they should read as whole birds going over, never as a bank of cloud on the horizon. Flying level, one to three of them should be somewhere in your picture most of the time.
+- [ ] **New, the stoop:** every four to eight minutes each one folds its wings at the far end of its round, dives at up to thirty degrees into your air, passes low for about nine seconds and climbs back. If the low pass is within 6.5 km you get a line saying where (`THE GREAT BIRD OF … IS COMING DOWN · 3.2 KM NORTH-EAST`), at most once in two and a half minutes.
+- [ ] **New, riding one above the sky:** get into its air on the low pass and it takes you with it, turning and climbing as it does, to five or six kilometres. While you are with it the sun cannot burn you (`ABOVE THE SKY WITH THE GREAT BIRD OF …`). Leave its air up there and you have 45 seconds to dive back under the sky limit (`OUT OF ITS AIR · THE SUN WILL FIND YOU · DIVE`); the heat comes on over the last twelve, and then the sun takes your wings as it always did. You are not pulled out into space while this lasts.
+- [ ] **Changed, by its head:** the air is still there, so you keep about a third of your own speed and can stay beside its eye to talk. Check it is easy to stay, and not hard to leave.
+- [ ] **Changed, the one that comes over you:** its figure of eight is eighteen kilometres long now. It crosses about 600 m over your head at 840 metres a second, three times in two and a half minutes, and goes up nearly three kilometres to turn. That crossing is the other moment to catch one.
+- [ ] **Changed, what goes with them:** the thunder, the hill of water, the dead, the colour in the air and the weather come down with a bird when it is low (a stoop, or one that has come over you) and are gone when it is high. Check a bird passing high overhead does nothing to the ground.
+- [ ] Out in space they go round the globe two and a half times as fast.
+
 ## Devices (never tested on real hardware, so worth a look)
 - [ ] **Phone:** touch and tilt, the one ICARUS menu button, two fingers to blow wind.
 - [ ] **New, phone sharpness:** letters are drawn on the phone's own pixels (3x on most phones), so everything should look crisper. If it gets choppy, it drops back to 2x by itself.

@@ -14029,7 +14029,7 @@ function updatePhoenix(dt) {
   hyperTrail(p0x, p0y, p0z);
   // (the way out is open to anyone: pointed up in hyper near the top of the sky, or simply climbing steeply up into it; it stays open
   //  until he is back down under it, see COSMOS. Level off up there instead and the sun still has him. Never in a fight.)
-  if (!PL.on && !XR.on && !MATCH.phase && (HY.on && p.pitch > 0.2 && p.pos.y > SKY_LIMIT - 900 || p.pitch > 0.12 && p.pos.y > SKY_LIMIT - 300)) COSMOS.hy = true; else if (COSMOS.hy && !HY.on && !COSMOS.on && (p.pos.y < SKY_LIMIT - 300 || MATCH.phase)) COSMOS.hy = false;
+  if (!PL.on && !XR.on && !MATCH.phase && !(AEON.hiT > time) && (HY.on && p.pitch > 0.2 && p.pos.y > SKY_LIMIT - 900 || p.pitch > 0.12 && p.pos.y > SKY_LIMIT - 300)) COSMOS.hy = true; else if (COSMOS.hy && !HY.on && !COSMOS.on && (p.pos.y < SKY_LIMIT - 300 || MATCH.phase)) COSMOS.hy = false;
   if (heat > 0.25 && !COSMOS.hy && !PL.on && !SESSION.spaceTold && state === 'play' && !MATCH.phase && !XR.on) { SESSION.spaceTold = true; toast('THE SUN · CLIMB STEEP TO BREAK THROUGH INTO SPACE'); }
   if (plunge && gHere < WATER - 3 && p.pos.y < WATER + 5.1 * birdK() && state === 'play') { enterSea(-1); return; }
   // the sea overhead is the way back: climb into it and he goes through; graze it and it holds him under
@@ -14082,8 +14082,8 @@ function updatePhoenix(dt) {
   } else if (p.flapCD < -(2.4 + glide * 3.4) && !diving) { p.flapCD = 0; p.flapPhase = 0; p.vy += 1; p.speed += 0.4 * BKf; audio.sfx.flap(0.4); fanFlap(0.2); if (WR.A < 0.25) WR.th = 0; WR.beat = Math.max(WR.beat, 0.55); }   // one lazy beat to hold the glide
 
   // the sky limit: linger above it and the sun takes your wings
-  const roof = SKY_LIMIT + perks.sun * 320 + (cosmosOpen() || PL.on ? 1e7 : 0);   // (out on a world, the top of its own air is the way out: see plStep)   // (the keeper, with the god in him: no roof at all, see COSMOS)
-  heat = p.riding ? 0 : smoothstep(roof - 260, roof, p.pos.y);
+  const lifted = AEON.hiT > time, roof = SKY_LIMIT + perks.sun * 320 + (cosmosOpen() || PL.on || lifted ? 1e7 : 0);   // (out on a world, the top of its own air is the way out: see plStep)   // (the keeper, with the god in him: no roof at all, see COSMOS)   // (lifted: taken up there in the air of a great bird, see aeonAir)
+  heat = p.riding ? 0 : lifted ? (AEON.airK > 0.3 ? 0 : smoothstep(AEON.hiT - 12, AEON.hiT, time)) : smoothstep(roof - 260, roof, p.pos.y);   // (out of the bird's air his time runs down, and the sun comes on over the last of it)
   p.skyT = p.pos.y > roof && !p.riding ? p.skyT + dt : Math.max(0, p.skyT - dt);
   if (!PL.on) updateHoops(dt);
   slipstream(dt);
@@ -39672,15 +39672,21 @@ function areaFc(P, t) {
 //    swept wings, a few streamers) and every movement of them is a slow wave in the vertex shader: a wingbeat takes ten
 //    seconds and runs out along the wing from the shoulder, and the streamers follow. Their colours are their god's, with
 //    stars in them; by night they are their own light.
-//    (Three times that now, AEON_BIG: four kilometres and more across.) And they fly: each goes round Olympus at a couple
-//    of hundred metres a second, banking through one turn into the next, and every minute or two it folds down out of the
-//    high air in a long stoop over the open country, passes low, and beats its way back up, the wings working hard on the
-//    climb and held still on the way down.
-//    Where they are comes off the shared clock (aeonPath: a wide round of Olympus with smaller ones turning on it), so
-//    everyone sees the same bird over the same hill.
+//    (Three times that now, AEON_BIG: four kilometres and more across.) And they fly, fast and high: each has a figure
+//    of eight of its own laid over the country, twenty kilometres and more from end to end, and goes round it at six to
+//    eight hundred metres a second (Hermes's quicker still), one and a half to nearly four kilometres above the top of the air a
+//    mortal can fly in, a wingbeat every three or four seconds, level down the straights and leaning into the ends. (They
+//    used to go round Olympus at his own height, at a couple of hundred metres a second: four kilometres of bird seen
+//    edge on and hardly moving, which is a bank of cloud.) From the ground they are whole birds going over. Every few
+//    minutes one folds its wings at the far end of its round and stoops, kilometres down into his air, passes low over
+//    the open country, and beats its way back up: the wings held still on the way down and working hard on the climb.
+//    Where they are comes off the shared clock (aeonPath: so many metres along its round, by a table of the round's
+//    length), so everyone sees the same bird over the same hill.
 //    Whoever flies up into the air round one is carried with it (aeonAir): beside its body he keeps its pace without
-//    trying, and can fly about it as if it stood still. Up by its head, it can be talked to: it is its god, and answers
-//    as that god does anywhere else (aeonSay). One that is past the end of the picture is drawn nearer and smaller
+//    trying, and can fly about it as if it stood still. The low pass is when it can be caught, and whoever is in its air
+//    when it climbs goes up with it, above the sky limit: with it the sun cannot touch him, nor for three quarters of a
+//    minute after he leaves it, which is his time to get down (AEON.hiT). Up by its head, it can be talked to: it is its
+//    god, and answers as that god does anywhere else (aeonSay). One that is past the end of the picture is drawn nearer and smaller
 //    in proportion, so it is still there on the horizon. Now and then one leaves its round and crosses the sky over
 //    whoever is playing (aeonVisit): the first time he flies, it is his own god's. Out in space they go round the globe
 //    below the rings, bigger again (aeonCosmos).
@@ -39703,7 +39709,7 @@ const AEON_K = {
   dionysus: { S: 600, beat: 10.5, amp: 0.4, wx: '', r: 1500, say: 'VINE LEAVES FALL FROM HIM' },
   hades: { S: 780, beat: 14, amp: 0.36, wx: 'grey', r: 1900, say: 'THE DEAD FLY UP TO HIM', hex: ['#4a5cff', '#b8d0ff', '#8a5cff', '#06061a'] } };
 const AEON_BIG = 3;
-const AEON = { airK: 0, air: null, airL: new THREE.Vector3(), airTold: false, talk: null, card: false, outT: 0, list: [], sp: null, geo: null, uT: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uHaze: { value: new THREE.Color() }, uNight: { value: 0 }, uFar: { value: 11000 },
+const AEON = { airK: 0, air: null, airL: new THREE.Vector3(), airTold: false, hiT: 0, hiOn: false, hiSaid: -1e9, lowSaid: -1e9, airP: null, airP0: new THREE.Vector3(), airQ0: new THREE.Quaternion(), airY0: 0, talk: null, card: false, outT: 0, list: [], sp: null, geo: null, uT: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uHaze: { value: new THREE.Color() }, uNight: { value: 0 }, uFar: { value: 11000 },
   visit: null, nextT: 150, bolt: null, boltT: [0, 0], boltN: 0, dome: null, wr: null, gy: WATER, gyT: 0, thruT: 0, seen: 0 };
 const AEON_VS = `attribute float aS, aK, aD, aC; uniform float uTime, uBeat, uPh, uAmp, uPow; varying float vS, vK, vD, vC; varying vec3 vW;
   float wa(float s, float t, float A){ return A * sin(t - 1.3 * s) * (0.28 + 0.72 * s) + 0.1; }   // (how far up the wing is at each point along it: the stroke runs out from the shoulder)
@@ -39768,43 +39774,64 @@ function aeonGeo() {
 function aeonMat(A, space) {
   const E = AEON, P = A.pal;
   return new THREE.ShaderMaterial({ side: THREE.DoubleSide, fog: false, vertexShader: AEON_VS, fragmentShader: AEON_FS, uniforms: {
-    uTime: E.uT, uBeat: { value: A.K.beat * 0.8 }, uPh: { value: A.i * 1.7 }, uAmp: { value: A.K.amp }, uPow: A.uPow, uA: { value: P[0] }, uB: { value: P[1] }, uC: { value: P[2] }, uDp: { value: P[3] },
-    uSun: space ? { value: CZ_SUN } : E.uSun, uHaze: E.uHaze, uNight: space ? { value: 1 } : E.uNight, uHazeK: { value: space ? 0 : 0.55 }, uFlash: { value: 0 }, uVis: { value: 1 }, uFar: E.uFar } });
+    uTime: E.uT, uBeat: { value: A.K.beat * 0.4 }, uPh: { value: A.i * 1.7 }, uAmp: { value: A.K.amp }, uPow: A.uPow, uA: { value: P[0] }, uB: { value: P[1] }, uC: { value: P[2] }, uDp: { value: P[3] },
+    uSun: space ? { value: CZ_SUN } : E.uSun, uHaze: E.uHaze, uNight: space ? { value: 1 } : E.uNight, uHazeK: { value: space ? 0 : 0.34 }, uFlash: { value: 0 }, uVis: { value: 1 }, uFar: E.uFar } });
 }
 function aeonInit() {
   const E = AEON; if (E.list.length) return; E.geo = aeonGeo();
-  Object.keys(AEON_K).forEach((id, i) => { const K = AEON_K[id], r = mulberry32(9001 + i * 77), hex = K.hex || HB_HEX[id], R1 = 2200 + r() * 7800;
-    const A = { id, i, K, S: K.S * AEON_BIG, r: K.r * 1.8, name: id.toUpperCase(), pal: hex.map(h => new THREE.Color(h)), mote: col3(hex[0]), pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), uPow: { value: 1 }, vis: 1, flash: 0, cd: 2 + r() * 4, mT: 0, toldT: -1e9, greetT: -1e9, wxq: null, bloomT: 0, d: 1e9,
-      R1: R1 * 1.6 + 1200, w1: 0, p1: r() * 6.283, R2: 0, w2k: 1.8 + r() * 0.6, p2: r() * 6.283, y0: SKY_LIMIT - 640 + r() * 330, ya: 120 + r() * 130, p3: r() * 6.283 };   // (its height: in the top of the air he can fly in himself, so it can be flown up to; over the mountain it goes higher, see aeonPath)
-    { const V0 = (190 + r() * 110) * (K.v ? 1.25 : 1), sg = r() < 0.5 ? -1 : 1; A.w1 = sg * V0 / A.R1; A.R2 = A.R1 * (0.1 + r() * 0.06); A.R3 = A.R1 * 0.02; A.p4 = r() * 6.283;   // (its speed over the ground; and a third, small turn on the other two: the weave it flies)
-      A.swT = 95 + r() * 55; A.sw0 = r() * 150; A.yLo = SKY_LIMIT - 1480 + r() * 300; }   // (how often it stoops, when, and how low it passes)
+  Object.keys(AEON_K).forEach((id, i) => { const K = AEON_K[id], r = mulberry32(9001 + i * 77), hex = K.hex || HB_HEX[id];
+    const A = { id, i, K, S: K.S * AEON_BIG, r: K.r * 1.8, name: id.toUpperCase(), pal: hex.map(h => new THREE.Color(h)), mote: col3(hex[0]), pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), uPow: { value: 1 }, vis: 1, flash: 0, cd: 2 + r() * 4, mT: 0, toldT: -1e9, greetT: -1e9, wxq: null, bloomT: 0, d: 1e9 };
+    aeonRound(A, r);
     A.mat = aeonMat(A, false); A.mesh = new THREE.Mesh(E.geo, A.mat); A.mesh.frustumCulled = false; A.mesh.visible = false; scene.add(A.mesh); E.list.push(A); });
   E.bolt = makeRibbons(2, 16); E.bolt.mesh.material.fog = false;   // (seen from kilometres off: the haze does not take it)
 }
-// where one is on its round at a moment of the shared clock: a wide circle about Olympus with a smaller one turning on it
-// (never so much smaller-and-faster that it stops and doubles back), rising and sinking, and higher where it goes by the mountain
+// the round one of them flies: a figure of eight laid over the country, its middle within a few kilometres of Olympus and
+// turned its own way, flown at one speed all the way (cum: how far along it each step of the angle is, so that a distance
+// can be turned back into a place). The bigger the round, the higher it is flown. At whichever end is further from the
+// mountain it stoops, one lap in so many: down over d1 metres of its way, low for six kilometres, up again over d3.
+function aeonRound(A, r) {
+  const ph = r() * 6.283, off = r() * 5500, rot = r() * 6.283, N = 360, big = r();
+  A.cx = MOUNT.x + Math.cos(ph) * off; A.cz = MOUNT.z + Math.sin(ph) * off; A.fx = Math.cos(rot); A.fz = Math.sin(rot);
+  A.a = 8500 + big * 5000; A.b = A.a * (0.42 + r() * 0.16) * (r() < 0.5 ? -1 : 1);   // (half its length, half its width; the sign: which way round it goes)
+  A.V0 = (560 + r() * 260) * (A.K.v ? 1.35 : 1); A.s0 = r() * 1e5;   // (its speed over the ground)
+  A.y0 = SKY_LIMIT + 1500 + big * 1600 + r() * 700; A.ya = 150 + r() * 200; A.p3 = r() * 6.283;   // (its height: far over the top of his air, rising and sinking a little once a lap)
+  const C = A.cum = new Float64Array(N + 1); let px = 0, pz = 0;
+  for (let k = 1; k <= N; k++) { const th = k / N * 6.2831853, x = A.a * Math.sin(th), z = A.b * Math.sin(2 * th); C[k] = C[k - 1] + Math.hypot(x - px, z - pz); px = x; pz = z; }
+  A.N = N; A.L = C[N];
+  const end = Math.hypot(A.cx + A.fx * A.a - MOUNT.x, A.cz + A.fz * A.a - MOUNT.z) >= Math.hypot(A.cx - A.fx * A.a - MOUNT.x, A.cz - A.fz * A.a - MOUNT.z) ? N / 4 : 3 * N / 4;
+  A.sc = C[end]; let top = WATER; for (let d = -5000; d <= 5000; d += 500) { aeonXZ(A, (A.sc + d + A.L) % A.L, _gbC); top = Math.max(top, overHeight(_gbC.x, _gbC.z)); }
+  A.yLo = Math.max(SKY_LIMIT - 1250 + r() * 500, top + 650);   // (how low it passes: in the air he can fly in, and clear of whatever stands under it)
+  { const dh = A.y0 - A.yLo, room = A.L / 2 - 3800, lapT = A.L / A.V0; A.d1 = Math.min(2.6 * dh, room); A.d3 = Math.min(3.4 * dh, room);
+    A.swN = Math.max(2, Math.round((240 + r() * 200) / lapT)); A.swK = Math.floor(r() * A.swN); }   // (and how often: every four to seven minutes)
+}
+// where it is over the ground, s metres along its round
+function aeonXZ(A, s, o) {
+  const C = A.cum; let lo = 0, hi = A.N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (C[m] <= s) lo = m; else hi = m; }
+  const th = (lo + (s - C[lo]) / (C[lo + 1] - C[lo])) / A.N * 6.2831853, x = A.a * Math.sin(th), z = A.b * Math.sin(2 * th);
+  o.x = A.cx + A.fx * x - A.fz * z; o.z = A.cz + A.fz * x + A.fx * z; return o;
+}
+// where one is on its round at a moment of the shared clock
 function aeonPath(A, t, o) {
-  const a = A.p1 + t * A.w1, b = A.p2 + t * A.w1 * A.w2k, c = A.p4 + t * A.w1 * A.w2k * 2.7;
-  o.x = MOUNT.x + A.R1 * Math.cos(a) + A.R2 * Math.cos(b) + A.R3 * Math.cos(c); o.z = MOUNT.z + A.R1 * Math.sin(a) + A.R2 * Math.sin(b) + A.R3 * Math.sin(c);
-  const dm = Math.hypot(o.x - MOUNT.x, o.z - MOUNT.z), hi = A.y0 + A.ya * Math.sin(A.p3 + t * A.w1 * 1.9) + 1500 * smoothstep(6200, 2600, dm);
-  // the stoop: down over a sixth of its time, low for a tenth, and up again; never near the mountain
-  const u = (((t + A.sw0) / A.swT) % 1 + 1) % 1, sw = smoothstep(0, 0.17, u) * smoothstep(0.45, 0.28, u) * smoothstep(3600, 7200, dm);
-  o.y = lerp(hi, A.yLo, sw);
+  const L = A.L, q = A.V0 * t + A.s0, s = q - Math.floor(q / L) * L; aeonXZ(A, s, o);
+  const g = q - A.sc + L / 2, lap = Math.floor(g / L), ds = g - lap * L - L / 2;   // (how far along its way it is from the low point of its stoop, and which lap this is)
+  const sw = lap % A.swN === A.swK ? smoothstep(-3000 - A.d1, -3000, ds) * smoothstep(3000 + A.d3, 3000, ds) : 0;
+  o.y = lerp(A.y0 + A.ya * Math.sin(A.p3 + s / L * 6.2831853), A.yLo, sw); A._sw = sw;
   return o;
 }
 const _gbE = new THREE.Euler(0, 0, 0, 'YXZ'), _gbA = new THREE.Vector3(), _gbB = new THREE.Vector3(), _gbC = new THREE.Vector3();
-// the one that has come over to him: a wide figure of eight laid on his sky, its crossing right over his head (twice in
-// the two and a half minutes it stays), the whole figure going with him as he flies
-function aeonLoop(V, t, o) { const a = 6.283 / 150 * (t + 15), x = 4400 * Math.cos(a), z = -2600 * Math.sin(2 * a); o.x = V.cx + V.fx * x - V.fz * z; o.z = V.cz + V.fz * x + V.fx * z; o.y = V.y + 110 * Math.sin(t * 0.06); return o; }
+// the one that has come over to him: a figure of eight eighteen kilometres long laid on his sky, its crossing right over
+// his head (three times in the two and a half minutes it stays), the whole figure going with him as he flies. It comes
+// over the crossing low and at its fastest, eight hundred metres a second, and goes up nearly three kilometres to turn.
+function aeonLoop(V, t, o) { const a = 6.283 / 100 * (t + 12.5), c = Math.cos(a), x = 9000 * c, z = -5000 * Math.sin(2 * a); o.x = V.cx + V.fx * x - V.fz * z; o.z = V.cz + V.fz * x + V.fx * z; o.y = V.y + 2700 * c * c; return o; }
 function aeonPose(A, tc) {
   const V = AEON.visit, vis = V && V.A === A && V.sw, t = vis ? V.t : tc, F = vis ? (u, o) => aeonLoop(V, u, o) : (u, o) => aeonPath(A, u, o);
-  F(t - 0.6, _gbA); F(t + 0.6, _gbB); F(t, A.pos);
+  F(t - 0.6, _gbA); F(t + 0.6, _gbB); F(t, A.pos); A.low = vis ? 0 : A._sw;   // (low: how far into its stoop it is)
   const vx = _gbB.x - _gbA.x, vy = _gbB.y - _gbA.y, vz = _gbB.z - _gbA.z;
-  A.vel.set(vx / 1.2, vy / 1.2, vz / 1.2); A.uPow.value = lerp(A.uPow.value, clamp(0.72 + vy / 1.2 / 70, 0.12, 1.3), 0.02);   // (how fast it is going, and which way; and its wings: hard at it going up, all but still coming down)
+  A.vel.set(vx / 1.2, vy / 1.2, vz / 1.2); A.uPow.value = lerp(A.uPow.value, clamp(0.8 + vy / 1.2 / 240, 0.12, 1.3), 0.02);   // (how fast it is going, and which way; and its wings: hard at it going up, all but still coming down)
   F(t - 4, _gbA); F(t - 2.8, _gbC); const h0 = Math.atan2(-(_gbC.x - _gbA.x), -(_gbC.z - _gbA.z));
   F(t + 2.8, _gbA); F(t + 4, _gbC); const h1 = Math.atan2(-(_gbC.x - _gbA.x), -(_gbC.z - _gbA.z));
   const dh = Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0));   // (it leans into the turn it is making)
-  _gbE.set(Math.atan2(vy, Math.hypot(vx, vz)), Math.atan2(-vx, -vz), clamp(dh / 6.8 * 26, -0.55, 0.55)); A.q.setFromEuler(_gbE);
+  _gbE.set(Math.atan2(vy, Math.hypot(vx, vz)), Math.atan2(-vx, -vz), clamp(dh * 1.15, -0.62, 0.62)); A.q.setFromEuler(_gbE); A.yaw = _gbE.y;
 }
 // one of them leaves its round and comes over him: in ahead of where he is looking, and over his head
 function aeonVisit(id, first = false) {
@@ -39812,8 +39839,8 @@ function aeonVisit(id, first = false) {
   const A = E.list.find(a => a.id === id) || E.list[0], p = player;
   camera.getWorldDirection(_gbA); let fx = _gbA.x, fz = _gbA.z; const l = Math.hypot(fx, fz); if (l < 0.05) { fx = -Math.sin(p.yaw); fz = -Math.cos(p.yaw); } else { fx /= l; fz /= l; }
   const V = E.visit = { A, t: 0, T: 150, sw: false, told: false, first, y: 0, y0: clamp(p.pos.y + 620, 1500, 3300), yT: 0, cx: p.pos.x, cz: p.pos.z, fx, fz };
-  let top = 0; for (let i = 0; i < 16; i++) { aeonLoop(V, i * 9.4, _gbC); top = Math.max(top, terrainAt(_gbC.x, _gbC.z)); }   // (over whatever stands in its way)
-  V.y = V.yW = Math.max(V.y0, top + 950);
+  let top = terrainAt(V.cx, V.cz) + 950; for (let i = 0; i < 16; i++) { aeonLoop(V, i * 6.25, _gbC); top = Math.max(top, terrainAt(_gbC.x, _gbC.z) + 950 - _gbC.y); }   // (over whatever stands in its way, where it is low)
+  V.y = V.yW = Math.max(V.y0, top);
   return true;
 }
 function aeonVisitStep(dt) {
@@ -39821,15 +39848,15 @@ function aeonVisitStep(dt) {
   for (const A of E.list) if (!V || V.A !== A) A.vis = Math.min(1, A.vis + dt / 5);
   if (!V) {
     if (play && flags.morphed && !player.cine && realm === 'over' && (E.nextT -= dt) < 0) {
-      const near = E.list.some(A => A.d < 6000); E.nextT = near ? 120 : 320 + Math.random() * 400;
-      if (!near) { const far = E.list.filter(A => A.d > 9000), own = far.find(A => A.id === PATRON.id), A = own && Math.random() < 0.5 ? own : far.length ? pick(far) : null; if (A) aeonVisit(A.id); }
+      const near = E.list.some(A => A.d < 6000 && A.pos.y < SKY_LIMIT + 600); E.nextT = near ? 120 : 220 + Math.random() * 300;   // (one that is down here already; the ones high over do not count)
+      if (!near) { const far = E.list.filter(A => A.d > 9000 && A.pos.y > SKY_LIMIT + 1500), own = far.find(A => A.id === PATRON.id), A = own && Math.random() < 0.5 ? own : far.length ? pick(far) : null; if (A) aeonVisit(A.id); }
     }
     return;
   }
   const A = V.A;
   if (!V.sw) { A.vis = A.d > 9000 ? 0 : Math.max(0, A.vis - dt / 2.2); if (A.vis <= 0) V.sw = true; return; }   // (it goes out where it was, and comes in over him)
   V.t += dt; { const p = player.pos, k = damp(0.25, dt); V.cx = lerp(V.cx, p.x, k); V.cz = lerp(V.cz, p.z, k); }
-  if ((V.yT -= dt) < 0) { V.yT = 1.5; aeonLoop(V, V.t + 8, _gbC); V.yW = Math.max(V.y0, terrainAt(_gbC.x, _gbC.z) + 950); } V.y = lerp(V.y, V.yW, damp(0.4, dt));
+  if ((V.yT -= dt) < 0) { V.yT = 1; let w = Math.max(V.y0, terrainAt(V.cx, V.cz) + 950); for (const u of [2, 5]) { aeonLoop(V, V.t + u, _gbC); w = Math.max(w, terrainAt(_gbC.x, _gbC.z) + 950 - (_gbC.y - V.y)); } V.yW = w; } V.y = lerp(V.y, V.yW, damp(0.4, dt));
   if (V.t < V.T) A.vis = Math.min(1, A.vis + dt / 5);
   else { A.vis = Math.max(0, A.vis - dt / 4); if (A.vis <= 0) { E.visit = null; return; } }
   if (!V.told && V.t > 3 && play) { V.told = true; toast(`LOOK UP · THE GREAT BIRD OF ${A.name}`); A.toldT = time;
@@ -39867,9 +39894,13 @@ function aeonWraiths() {
 }
 // what one of them does to the world under it (d: how far the eye is from it)
 function aeonPower(A, dt) {
-  const E = AEON, p = player, K = A.K, play = state === 'play', hd = Math.hypot(A.pos.x - p.pos.x, A.pos.z - p.pos.z), k = A.vis > 0.5 ? smoothstep(A.r, A.r * 0.35, hd) : 0, here = A.vis > 0.5 && A.d < 9000;
+  const E = AEON, p = player, K = A.K, play = state === 'play', hd = Math.hypot(A.pos.x - p.pos.x, A.pos.z - p.pos.z), kH = smoothstep(SKY_LIMIT + 2000, SKY_LIMIT + 500, A.pos.y), k = A.vis > 0.5 ? smoothstep(A.r, A.r * 0.35, hd) * kH : 0, here = A.vis > 0.5 && A.d < 9000 && kH > 0.3;   // (kH: what goes with it comes down with it. High on its round it is a bird going over and nothing more)
+  // coming down, somewhere he could get to: he is told where it will pass
+  if (A.low > 0.12) { if (!A.lowTold) { A.lowTold = true; aeonXZ(A, A.sc, _gbA); const dx = _gbA.x - p.pos.x, dz = _gbA.z - p.pos.z, d = Math.hypot(dx, dz);
+      if (play && p.form === 'phoenix' && d < 6500 && A.vel.y < 0 && time - E.lowSaid > 150) { E.lowSaid = time; toast(`THE GREAT BIRD OF ${A.name} IS COMING DOWN · ${fmtDist(d)} ${compass(dx, dz).toUpperCase()} · IT PASSES LOW`); } } }
+  else if (A.low < 0.02) A.lowTold = false;
   // the weather it carries: a place in the sky that goes where it goes
-  if (K.wx && A.vis > 0.5 && hd < 9000) {
+  if (K.wx && A.vis > 0.5 && hd < 9000 && kH > 0.3) {
     if (!A.wxq || !WX.god.includes(A.wxq)) { A.wxq = { x: 0, z: 0, r: A.r, kind: K.wx, t0: time, until: 0 }; WX.god.push(A.wxq); }
     A.wxq.x = A.pos.x; A.wxq.z = A.pos.z; A.wxq.until = time + 12;
   }
@@ -39942,8 +39973,19 @@ function aeonAir(dt) {
   bk = Math.min(1, bk);
   E.airK = lerp(E.airK, bk, damp(bk > E.airK ? 1.1 : 2.2, dt)); if (best) E.air = best; else if (E.airK < 0.01) E.air = null;
   const A = E.air;
-  if (A && ok && E.airK > 0.005) { p.pos.addScaledVector(A.vel, dt * E.airK);
+  if (A && ok && E.airK > 0.005) {
+    // he goes where the place he is at goes: on with the bird, and round and up with it as it turns and climbs (so by its head, a kilometre ahead of its middle, he is lifted as it lifts its head); and he is turned as it turns
+    let done = false; if (E.airP === A) { _gbB.copy(p.pos).sub(E.airP0).applyQuaternion(_q.copy(E.airQ0).invert()).applyQuaternion(A.q).add(A.pos).sub(p.pos);
+      if (_gbB.lengthSq() < (A.vel.length() * 0.25 + 60) ** 2) { done = true; p.pos.addScaledVector(_gbB, E.airK); const dy = A.yaw - E.airY0; p.yaw += Math.atan2(Math.sin(dy), Math.cos(dy)) * E.airK; } }   // (not across a jump: a frame that took too long, or the bird gone somewhere else)
+    if (!done) p.pos.addScaledVector(A.vel, dt * E.airK);
+    // by its head the air is still: most of his own way is taken off him there, so he can stay beside its eye and talk
+    if (best === A) { const hk = smoothstep(0.75, 0.4, Math.hypot(E.airL.x, (E.airL.y - 0.03) * 2.2, E.airL.z + 0.42)) * E.airK; if (hk > 0) p.pos.addScaledVector(dir3, -p.speed * dt * 0.65 * hk); }
     if (!E.airTold && E.airK > 0.5) { E.airTold = true; toast(`IN THE AIR OF THE GREAT BIRD OF ${A.name} · IT CARRIES YOU WITH IT`); witness(`flew up beside the great bird of ${cap(A.id)} and was carried along in its air`, true); } }
+  if (A) { E.airP = A; E.airP0.copy(A.pos); E.airQ0.copy(A.q); E.airY0 = A.yaw; } else E.airP = null;
+  // carried up out of his own air: with it the sun cannot touch him, nor for three quarters of a minute after he leaves it (the roof, in the flying, looks at hiT)
+  if (A && ok && E.airK > 0.3 && p.pos.y > SKY_LIMIT - 200) { E.hiT = time + 45;
+    if (!E.hiOn) { E.hiOn = true; if (time - E.hiSaid > 60) { E.hiSaid = time; toast(`ABOVE THE SKY WITH THE GREAT BIRD OF ${A.name} · IN ITS AIR THE SUN CANNOT TOUCH YOU`); witness(`was carried above the sky by the great bird of ${cap(A.id)}`, true); } } }
+  else if (E.hiT) { if (!ok || p.pos.y < SKY_LIMIT - 200) { E.hiT = 0; E.hiOn = false; } else if (E.hiOn && E.airK < 0.05) { E.hiOn = false; toast('OUT OF ITS AIR · THE SUN WILL FIND YOU · DIVE'); } }
   // by its head: in earshot
   const g = A ? godById[A.id] : null, near = !!(best && g && E.airK > 0.5 && !GFLY.on && !CZG.on && Math.hypot(E.airL.x, (E.airL.y - 0.03) * 2.2, E.airL.z + 0.42) < 0.45);
   if (near) { E.outT = 0; if (!E.talk || E.talk.A !== A) { E.talk = { A, g, busy: false, pend: '', last: time }; 
@@ -39982,7 +40024,7 @@ async function aeonSay(text, o = {}) {
 function aeonCosmos(dt) {
   const E = AEON, C = COSMOS; aeonInit(); E.uT.value = time;
   if (!E.sp) E.sp = E.list.map((A, i) => { const r = mulberry32(5200 + i * 31), mat = aeonMat(A, true), m = new THREE.Mesh(E.geo, mat); m.frustumCulled = false; C.scene.add(m);
-    return { A, m, mat, S: A.K.S * 4.2, pos: new THREE.Vector3(), o: czOrbitOf(CZ_RG * (1.2 + i * 0.019), (r() - 0.5) * 2.4, r() * 6.283, r() * 6.283, (r() < 0.5 ? -1 : 1) * 6.283 / (420 + r() * 330)) }; });
+    return { A, m, mat, S: A.K.S * 4.2, pos: new THREE.Vector3(), o: czOrbitOf(CZ_RG * (1.2 + i * 0.019), (r() - 0.5) * 2.4, r() * 6.283, r() * 6.283, (r() < 0.5 ? -1 : 1) * 6.283 / (170 + r() * 130)) }; });
   const t = Date.now() / 1000;
   for (const B of E.sp) { const O = B.o, a = O.ph + t * O.w, ca = Math.cos(a), sa = Math.sin(a);
     B.pos.copy(O.e1).multiplyScalar(ca * O.r).addScaledVector(O.e2, sa * O.r);
@@ -40382,7 +40424,7 @@ function cosmosStep(dt) {
   const C = COSMOS, p = player;
   if (C.fadeT > 0) C.fadeT = Math.max(0, C.fadeT - dt);
   if (!C.on) {
-    const can = state === 'play' && cosmosOpen(), want = can || C.cool > 0 ? smoothstep(SKY_LIMIT - 300, CZ_TOP, p.pos.y) : 0;
+    const can = state === 'play' && cosmosOpen() && !(AEON.hiT > time), want = can || C.cool > 0 ? smoothstep(SKY_LIMIT - 300, CZ_TOP, p.pos.y) : 0;   // (not while a great bird has him up there: that is its sky, not the way out)
     C.up = lerp(C.up, want, damp(want > C.up ? 3 : 1.2, dt)); if (C.cool > 0) C.cool -= dt;
     if (!PL.on) { const U = postMat.uniforms, out = C.lift ? smoothstep(CZ_TOP - 280, CZ_TOP, p.pos.y) : 0;
       C.veil = Math.max(0, (C.veil || 0) - dt / 1.6); if (out > 0) U.uVeilCol.value.copy(CZ_VEIL); U.uVeil.value = veilK(Math.max(out, C.veil)); }
