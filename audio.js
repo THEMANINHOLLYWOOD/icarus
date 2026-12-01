@@ -1025,6 +1025,25 @@ export function createAudio() {
       nz(brown, { t, dur: 1.1, type: 'lowpass', f0: 1800, f1: 140, a: 0.03, vol: 0.5 });
       tn({ t, dur: 1.1, type: 'triangle', f0: 310, f1: 72, a: 0.03, vol: 0.12, lp: 900 });
     },
+    // A man's scream: a voice, not a noise. A harsh buzz (two saws a few cents apart, the pitch thrown up, held, wavering
+    // quicker as it goes, and breaking downward as the breath runs out) through the resonances of a mouth wide open, driven
+    // hard enough to tear; and under it the air going out of him. k: how much of one (1 the wings coming out of his back).
+    // It goes out on the effects' own bus with their echo, not the voices': nothing ducks for it.
+    scream(k = 1) {
+      if (!ctx || live > cap()) return; const t = T(), dur = 0.85 + 0.8 * k, f0 = rnd(292, 322) * (1 + 0.1 * k), g = gain(0), mix = gain(0.5), sat = ctx.createWaveShaper(), nodes = [g, mix, sat];
+      { const c = new Float32Array(513); for (let i = 0; i < 513; i++) c[i] = Math.tanh((i / 256 - 1) * 3.2); sat.curve = c; }
+      let first = null;
+      for (const det of [-11, 8]) { const o = ctx.createOscillator(), l = ctx.createOscillator(), lg = gain(f0 * 0.028); o.type = 'sawtooth'; o.detune.value = det;
+        o.frequency.setValueAtTime(fq(f0 * 0.8), t); o.frequency.linearRampToValueAtTime(fq(f0 * 1.34), t + 0.13); o.frequency.linearRampToValueAtTime(fq(f0 * 1.24), t + dur * 0.55); o.frequency.exponentialRampToValueAtTime(fq(f0 * 0.66), t + dur);
+        l.frequency.setValueAtTime(5.2, t); l.frequency.linearRampToValueAtTime(9, t + dur); l.connect(lg); lg.connect(o.frequency);   // (the waver in it)
+        o.connect(mix); o.start(t); o.stop(t + dur + 0.05); l.start(t); l.stop(t + dur + 0.05); nodes.push(o, l, lg); first = first || o; }
+      for (const [f, q, a] of [[830, 5, 1], [1230, 7, 0.62], [2620, 9, 0.3], [3450, 10, 0.1]]) { const b = biq('bandpass', f, q), bg = gain(a); chain(mix, b, bg, sat); nodes.push(b, bg); }   // (AAH)
+      const lp = biq('lowpass', 4200, 0.5); chain(sat, lp, g); nodes.push(lp);
+      { const v = Math.max(0.0002, 0.15 * k * trim); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.045); g.gain.setValueAtTime(v, t + dur * 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
+      g.connect(sfxBus); if (sfxWet) { const w = gain(0.35); g.connect(w); w.connect(sfxWet); nodes.push(w); }
+      done(first, nodes);
+      nz(pink, { t: t + 0.01, dur: dur * 0.85, f0: 1500, f1: 950, q: 1.2, a: 0.05, vol: 0.035 * k });   // (the breath in it)
+    },
     swoop() {
       if (!ctx) return; const t = T();
       nz(pink, { t, dur: 0.8, f0: 300, f1: jit(1700, 0.1), f2: 240, tf: 0.45, q: 0.9, a: 0.3, vol: 0.5, pan: rnd(-0.3, 0.3) });
@@ -1733,7 +1752,7 @@ export function createAudio() {
     ringsAppear: 6, titleLeave: 5.5, mount: 6.5, dismount: 6.5, warp: 2.5, rename: 7.5, blessing: 1, modeSwitch: 6, called: 6,
     chat: 11.5, friendAsk: 7.5, agents: 18, gate: 2.5, perfect: 4, questBegin: 8.5, questStep: 8, gift: -1, item: 3,
     rankUp: -2, hurt: 1, dread: 5, stumble: -2, descend: 0, perch: 4, ringTogether: -0.5, slip: 1.5, mantle: 2, climbOn: 5,
-    grab: 0.5,
+    grab: 0.5, scream: 0,
   };
   // Where a sound has a recording, and the recording is there, the two together are trimmed again by the second number
   // here — so the mix is the same whether the recordings have loaded or not. (Measured against the takes with their

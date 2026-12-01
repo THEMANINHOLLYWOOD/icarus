@@ -4420,6 +4420,13 @@ function tube(pts, radii, sides = 10, ringCols = null, sn = 1, sb = 1) {
 // Lit like a painting rather than a photograph: three flat bands of light (lit, half, shadow) the way the Zelda games
 // are, and a thin dark line around every part of him, drawn as the back faces of a slightly fattened copy. The glyphs
 // read that as clean shapes and a crisp outline.
+// (He is drawn in letters a dozen or two high, so he is built for that: limbs a fifth thicker than a boy's, hands and feet
+// a third and a fifth bigger, the head a tenth, which is how the figures in those games are drawn and why they read at a
+// distance. And his cloak is a scarf: a hand wide at his neck, as long as he is to the knee, streaming behind him when he
+// runs. It used to be a cloak to his ankles: from behind, which is where he is watched from, it covered his arms and
+// legs, and all that was seen of a walk, a run or a jump was one tall block of his name. A wide belt and the red sash
+// round his waist cut him in two, chest and skirt, and his arms hang a little clear of his sides, so there is air
+// between them and him.)
 const TOON_RAMP = (() => { const t = new THREE.DataTexture(new Uint8Array([140, 140, 140, 255, 190, 190, 190, 255, 236, 236, 236, 255, 255, 255, 255, 255]), 4, 1, THREE.RGBAFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; })();
 const INK = (() => {
@@ -4438,7 +4445,7 @@ function inkOutline(root) {
   }
 }
 function makeHuman(mask = true, who = WHO_ME) {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), TK = 1.2;   // (TK: how much thicker than life his limbs are)
   const rig = new THREE.Group(); rig.position.y = 1.0; g.add(rig);
   const L = (c, o) => { const m = new THREE.MeshToonMaterial({ color: c, gradientMap: TOON_RAMP, ...o }); return mask ? heroMask(m, who) : m; };
   const skin = L(0xd9a57a), cloth = L(0xf2ead8), clothIn = L(0xd9ceb6, { side: THREE.DoubleSide }), leather = L(0x6a4a30), hair = L(0x2a1a12),
@@ -4454,8 +4461,9 @@ function makeHuman(mask = true, who = WHO_ME) {
     for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), t = (0.25 - p.getY(i)) / 0.5, k = 1 + 0.08 * t * Math.sin(a * 9); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k * 0.86); }
     skirt.computeVertexNormals(); }
   M(skirt, clothIn, 0, -0.13, 0);
-  strap(0.172, 0.028, 0.14, rig, 0.8);
-  M(new THREE.BoxGeometry(0.07, 0.07, 0.03), bronze, 0, 0.14, -0.15);
+  strap(0.176, 0.042, 0.15, rig, 0.8);
+  { const w = M(new THREE.TorusGeometry(0.18, 0.05, 6, 16), sashMat, 0, 0.07, 0, rig); w.rotation.x = Math.PI / 2; w.scale.y = 0.8; }   // the sash wound round under the belt
+  M(new THREE.BoxGeometry(0.08, 0.08, 0.03), bronze, 0, 0.15, -0.155);
 
   // everything above the belt turns and breathes as one piece
   const chest = new THREE.Group(); chest.position.y = 0.16; rig.add(chest);
@@ -4469,7 +4477,7 @@ function makeHuman(mask = true, who = WHO_ME) {
   }
   M(tube([[0, 0.53, 0], [0, 0.67, 0]], [0.062, 0.055], 10), skin, 0, 0, 0, chest);
 
-  const head = new THREE.Group(); head.position.y = 0.66; chest.add(head);
+  const head = new THREE.Group(); head.position.y = 0.66; head.scale.setScalar(1.1); chest.add(head);
   const lids = [];
   M(sph(0.15, 18, 14), skin, 0, 0.1, 0, head).scale.set(0.9, 1.08, 0.98);
   M(sph(0.105, 12, 10), skin, 0, 0.025, -0.035, head).scale.set(0.95, 0.9, 1);   // jaw
@@ -4514,16 +4522,16 @@ function makeHuman(mask = true, who = WHO_ME) {
 
   const mkArm = s => {
     const upper = new THREE.Group(); upper.position.set(s * 0.25, 0.46, 0); chest.add(upper);
-    M(sph(0.082, 12, 10), s < 0 ? cloth : skin, 0, 0, 0, upper).scale.set(1, 0.95, 1.05);   // the cap of the shoulder
-    M(tube([[0, 0, 0], [0, -0.1, -0.006], [0, -0.2, 0], [0, -0.31, 0]], [0.064, 0.07, 0.06, 0.048], 10), skin, 0, 0, 0, upper);
+    M(sph(0.082 * TK, 12, 10), s < 0 ? cloth : skin, 0, 0, 0, upper).scale.set(1, 0.95, 1.05);   // the cap of the shoulder
+    M(tube([[0, 0, 0], [0, -0.1, -0.006], [0, -0.2, 0], [0, -0.31, 0]], [0.064, 0.07, 0.06, 0.048].map(r => r * TK), 10), skin, 0, 0, 0, upper);
     const fore = new THREE.Group(); fore.position.y = -0.31; upper.add(fore);
-    M(sph(0.05, 10, 8), skin, 0, 0, 0.004, fore);   // elbow
-    M(tube([[0, 0, 0], [0, -0.08, 0], [0, -0.2, 0], [0, -0.29, 0]], [0.048, 0.054, 0.042, 0.034], 10), skin, 0, 0, 0, fore);
-    M(new THREE.CylinderGeometry(0.044, 0.05, 0.09, 10), leather, 0, -0.19, 0, fore);
+    M(sph(0.05 * TK, 10, 8), skin, 0, 0, 0.004, fore);   // elbow
+    M(tube([[0, 0, 0], [0, -0.08, 0], [0, -0.2, 0], [0, -0.29, 0]], [0.048, 0.054, 0.042, 0.034].map(r => r * TK), 10), skin, 0, 0, 0, fore);
+    M(new THREE.CylinderGeometry(0.044 * TK, 0.05 * TK, 0.09, 10), leather, 0, -0.19, 0, fore);
     for (let k = 0; k < 3; k++) { const f = M(new THREE.PlaneGeometry(0.045, 0.2), wax, s * 0.06, -0.19, 0.04 + k * 0.02, fore); f.rotation.set(0.6 + k * 0.4, 0, s * (1.0 + k * 0.2)); }
     // wrist, palm, fingers that can curl, and a thumb
     // (the palm faces his side, the thumb points forward; a finger curls toward the palm by turning about the forearm's long edge)
-    const hand = new THREE.Group(); hand.position.y = -0.3; fore.add(hand);
+    const hand = new THREE.Group(); hand.position.y = -0.3; hand.scale.setScalar(1.32); fore.add(hand);
     M(sph(0.034, 8, 6), skin, 0, 0, 0, hand);
     M(new THREE.BoxGeometry(0.032, 0.085, 0.078), skin, 0, -0.05, -0.002, hand);
     const digits = [];
@@ -4548,14 +4556,14 @@ function makeHuman(mask = true, who = WHO_ME) {
   };
   const mkLeg = s => {
     const thigh = new THREE.Group(); thigh.position.set(s * 0.1, -0.06, 0); rig.add(thigh);
-    M(tube([[0, 0.02, 0], [0, -0.12, -0.008], [0, -0.28, 0], [0, -0.44, 0]], [0.09, 0.094, 0.078, 0.062], 12), skin, 0, 0, 0, thigh);
+    M(tube([[0, 0.02, 0], [0, -0.12, -0.008], [0, -0.28, 0], [0, -0.44, 0]], [0.09, 0.094, 0.078, 0.062].map(r => r * TK), 12), skin, 0, 0, 0, thigh);
     const shin = new THREE.Group(); shin.position.y = -0.44; thigh.add(shin);
-    M(sph(0.062, 10, 8), skin, 0, 0, -0.006, shin);   // kneecap
-    M(tube([[0, 0, 0], [0, -0.12, 0.016], [0, -0.28, 0.006], [0, -0.42, 0]], [0.058, 0.07, 0.05, 0.04], 12), skin, 0, 0, 0, shin);
+    M(sph(0.062 * TK, 10, 8), skin, 0, 0, -0.006, shin);   // kneecap
+    M(tube([[0, 0, 0], [0, -0.12, 0.016], [0, -0.28, 0.006], [0, -0.42, 0]], [0.058, 0.07, 0.05, 0.04].map(r => r * TK), 12), skin, 0, 0, 0, shin);
     // the ankle is its own joint: the foot rolls from heel to toe as he walks, and points when he falls. He goes barefoot:
     // heel, the long arch, the ball of the foot, and five toes on a joint of their own (so they curl and spread), the big
     // toe on the inside. The sole sits where the sandal's did, so he stands on the ground just as before.
-    const foot = new THREE.Group(); foot.position.y = -0.43; shin.add(foot);
+    const foot = new THREE.Group(); foot.position.y = -0.43; foot.scale.set(1.2, 1, 1.2); shin.add(foot);   // (wider and longer, not deeper: the sole stays where it was)
     M(sph(0.04, 10, 8), skin, 0, -0.004, 0, foot);                                                  // ankle
     for (const k of [-1, 1]) M(sph(0.016, 6, 5), skin, k * 0.036, -0.006, 0.004, foot);             // the two ankle bones
     M(sph(0.04, 10, 8), skin, 0, -0.046, 0.032, foot).scale.set(0.9, 0.82, 1.05);                    // heel
@@ -4572,20 +4580,20 @@ function makeHuman(mask = true, who = WHO_ME) {
   const [armL, foreL, handL] = mkArm(-1), [armR, foreR, handR] = mkArm(1), [legL, shinL, footL] = mkLeg(-1), [legR, shinR, footR] = mkLeg(1);
 
   // the cloak, pinned at one shoulder, its hem torn; and the tail of the red sash at his hip
-  // (the cloak is long now, shoulder to ankle and flaring toward the hem, because it is also how he reads his fire)
+  // (a scarf now, long and narrow: it is still how he reads his fire, lit from the neck down, and it leaves the rest of him to be seen)
   // (fine enough to fold: the hero's is simulated as cloth, see animateCape; the other fliers' hang still, so theirs is coarse)
   const CW = mask ? 11 : 7, CH = mask ? 26 : 17;
-  const capeLen = 1.5, capeGeo = new THREE.PlaneGeometry(0.6, capeLen, CW - 1, CH - 1).translate(0, -capeLen / 2, 0);
+  const capeLen = 1.3, capeGeo = new THREE.PlaneGeometry(0.19, capeLen, CW - 1, CH - 1).translate(0, -capeLen / 2, 0);
   { const p = capeGeo.attributes.position, r = mulberry32(3); const hem = Array.from({ length: CW }, () => r() * 0.1);
     for (let i = 0; i < p.count; i++) {
       const t = -p.getY(i) / capeLen, c = i % CW, u = c / (CW - 1) * 2 - 1;
       if (t > 0.995) p.setY(i, p.getY(i) + hem[c]);
-      p.setX(i, p.getX(i) * (1 + 0.5 * t));
-      p.setZ(i, -0.12 * u * u * (1 - smoothstep(0, 0.22, t)));   // the collar wraps forward over his shoulders
+      p.setX(i, p.getX(i) * (1 + 0.55 * t));
+      p.setZ(i, -0.03 * u * u * (1 - smoothstep(0, 0.2, t)));   // the knot of it sits round the back of his neck
     }
     capeGeo.computeVertexNormals(); }
   const cMat = mask ? capeMat : peerCape;
-  const cape = M(capeGeo, cMat, 0, 0.53, 0.15, chest); cape.frustumCulled = false;
+  const cape = M(capeGeo, cMat, -0.05, 0.53, 0.15, chest); cape.frustumCulled = false;
   { const collar = M(new THREE.TorusGeometry(0.1, 0.034, 6, 16), cMat, 0, 0.555, 0.012, chest); collar.rotation.x = Math.PI / 2; collar.scale.y = 0.9; }
   M(sph(0.035, 8, 6), bronze, -0.17, 0.5, -0.1, chest);
   const sashHold = new THREE.Group(); sashHold.position.set(-0.16, 0.14, 0.05); sashHold.rotation.y = Math.PI; rig.add(sashHold);
@@ -6179,7 +6187,7 @@ const player = {
   wings: false, wingOpen: 0, quick: false, stumbleT: 0, rollT: 0, landT: 0, fallCause: '',
 };
 const checkpoint = START.clone();
-let camYaw = 0, camPitch = 0.22, camDist = TOUCH ? 12 : 9, phxDist = TOUCH ? 50 : 42, camYawOff = 0;
+let camYaw = 0, camPitch = 0.22, camDist = TOUCH ? 8.5 : 6.2, phxDist = TOUCH ? 50 : 42, camYawOff = 0;
 let state = 'loading', litCount = 0, heat = 0, flash = 0;
 const flags = { morphed: false, faint: 0, deaths: 0, beganAt: 0, flapHintT: 0 };
 const story = { phase: 'summit', met: new Set(), known: new Set(), gossip: [], events: [], chain: null };
@@ -6912,8 +6920,8 @@ function updateCine(dt) {
   if (player.cine.type === 'sleep') return updateSleep(dt);
   if (player.cine.type === 'lift') return updateLift(dt);
   const p = player, C = p.cine, t = C.t += dt;
-  const T = C.type !== 'ignite' ? { jump: 0, burst: 0.85, end: 2.0 } : C.quick ? { jump: 0.38, burst: 1.2, end: 2.4 } : { jump: 0.85, burst: 2.0, end: 3.5 };
-  const d0 = T.jump + 0.06, d1 = T.burst - 0.3; C.T = T;   // (the burning: from just after he leaves the ground until a moment before the bird)
+  const T = C.type !== 'ignite' ? { jump: 0, burst: 1.25, end: 2.4 } : C.quick ? { jump: 0.38, burst: 1.6, end: 2.8 } : { jump: 0.85, burst: 2.7, end: 4.2 };   // (each four tenths of a second and more longer than it was: the time the wings take to come out of him)
+  const d0 = T.jump + 0.06 + (T.burst - T.jump) * 0.42, d1 = T.burst - 0.3; C.T = T;   // (the burning: from when the wings are open until a moment before the bird)
   const yaw = human.group.rotation.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   const floorAt = () => Math.max(groundAt(p.pos.x, p.pos.z, p.pos.y), WATER);
   const hold = C.title && !C.burst && t >= T.burst && songHold(t - T.burst);
@@ -6938,23 +6946,39 @@ function updateCine(dt) {
         p.tumble = false;
       }
       const k = Math.min(1, (t - T.jump) / (T.burst - T.jump));
-      if (C.type === 'ignite') p.vel.y -= 18 * dt; else p.vel.y = lerp(p.vel.y, -3, damp(5, dt));
+      // ── The tearing. Before the fire has him the wings come out of his back. He is bent backward by it, his fists down
+      //    behind him and his head thrown back, and he screams; they break out of his shoulder blades folded, in a spray of
+      //    his own fire and the last of his father's feathers, and then open all at once, wider than he is tall three times
+      //    over, and hold him in the air. Only then does he burn. (tr: they are through him; op: they are open; arch: how
+      //    hard he is bent back.)
+      const tr = smoothstep(0.02, 0.13, k), op = smoothstep(0.17, 0.4, k), arch = tr * (1 - smoothstep(0.4, 0.66, k));
+      if (C.type === 'ignite') p.vel.y -= (18 - 10 * op) * dt; else p.vel.y = lerp(p.vel.y, -3 + 2.5 * op, damp(5, dt));   // (open, they carry some of him)
       p.pos.addScaledVector(p.vel, dt);
       p.pos.y = Math.max(p.pos.y, floorAt());
       human.rig.position.y = 1.0;
-      human.rig.rotation.x = lerp(human.rig.rotation.x, -0.45, damp(8, dt)); human.rig.rotation.z = lerp(human.rig.rotation.z, 0, damp(8, dt));
-      human.head.rotation.x = lerp(0.4, -0.65, smoothstep(0, 0.4, k));
-      const spread = smoothstep(0, 0.35, k) * 2.5;
-      human.armL.rotation.set(0, 0, -0.3 - spread); human.armR.rotation.set(0, 0, 0.3 + spread);
-      human.legL.rotation.x = -0.35; human.legR.rotation.x = 0.25; human.shinL.rotation.x = -0.6; human.shinR.rotation.x = -0.2;
-      human.foreL.rotation.x = human.foreR.rotation.x = lerp(1.2, 0.1, smoothstep(0, 0.4, k));
-      human.chest.rotation.x = -0.25 * smoothstep(0, 0.4, k);
+      human.rig.rotation.x = lerp(human.rig.rotation.x, -0.45 + 0.34 * arch, damp(8, dt)); human.rig.rotation.z = lerp(human.rig.rotation.z, 0, damp(8, dt)) + arch * Math.sin(t * 61) * 0.045;   // (and he shakes with it)
+      human.head.rotation.x = lerp(0.4, -0.65, smoothstep(0, 0.4, k)) - 0.4 * arch;
+      const spread = smoothstep(0.42, 0.75, k) * 2.5;
+      human.armL.rotation.set(-0.95 * arch, 0, -0.3 - spread - 0.3 * arch); human.armR.rotation.set(-0.95 * arch, 0, 0.3 + spread + 0.3 * arch);
+      human.legL.rotation.x = -0.35 - 0.35 * arch; human.legR.rotation.x = 0.25 - 0.55 * arch; human.shinL.rotation.x = -0.6 - 0.7 * arch; human.shinR.rotation.x = -0.2 - 0.9 * arch;
+      human.foreL.rotation.x = human.foreR.rotation.x = lerp(lerp(1.2, 0.1, smoothstep(0, 0.4, k)), 1.25, arch);
+      human.chest.rotation.x = -0.25 * smoothstep(0, 0.4, k) - 0.45 * arch;
       human.rig.scale.y = 1 + 0.1 * k;
-      setBurn(0.4 + 0.6 * k, Math.random() * 0.9);
+      { const ck = damp(20, dt), c = arch > 0.3 ? FIST : SPREAD; setCurl(human.handL, c, ck); setCurl(human.handR, c, ck); }
+      body.scream = Math.max(arch, smoothstep(0.45, 0.6, k) * 0.7); updateFace(dt);
+      setBurn(0.22 + 0.78 * smoothstep(0.35, 1, k), Math.random() * 0.9);
       const bk = smoothstep(d0, d1, t); ashBurnBoy(bk, C);   // (bk: how much of him is ash)
       if (t >= d1 && MORPH.kind === 'burn') ashToBird();   // (all of him is ash: it turns, and pours inward)
-      // wings of fire tear out of his back while there is still a man to carry them
-      setManWings(0.3 + Math.sin(t * 22) * 0.2 * k, 1.1 * (1 - k), 0.7 * (1 - k), k * 0.75 * (1 - smoothstep(0.25, 0.75, bk)), -0.25);
+      // out through his back: where each comes through, what is thrown out behind him
+      const tear = (n, hard) => { human.group.updateMatrixWorld(true); for (const sd of [-1, 1]) { human.chest.localToWorld(_v.set(sd * 0.11, 0.42, 0.17));
+        for (let i = 0; i < n; i++) { const sp = (2 + Math.random() * 7) * hard, r = Math.random();
+          emit(_v.x + rnd(0.06), _v.y + rnd(0.08), _v.z + rnd(0.06), -fx * sp + rnd(2.5) + Math.cos(yaw) * sd * 2.5 * hard, 1 + Math.random() * 4 * hard, -fz * sp + rnd(2.5) - Math.sin(yaw) * sd * 2.5 * hard,
+            r < 0.3 ? 1.1 + Math.random() : 0.4 + Math.random() * 0.5, r < 0.3 ? [0.96, 0.93, 0.86] : r < 0.62 ? [0.8, 0.07, 0.03] : pick(EMBER), r < 0.3 ? -3 : -9, r < 0.3 ? 0.5 : 0.3); } } };   // (a third of it feathers, slow to fall; a third dark red; the rest fire)
+      if (!C.tore && tr > 0.5) { C.tore = true; tear(TOUCH ? 14 : 26, 1); audio.sfx.scream?.(1); netFx('scream'); camShake = Math.max(camShake, 0.55); flash = Math.max(flash, 0.16); }
+      if (!C.spread && op > 0.55) { C.spread = true; tear(TOUCH ? 8 : 14, 0.6); (audio.sfx.wingsOpen || audio.sfx.flap)?.(1); camShake = Math.max(camShake, 0.4); shock(p.pos.x, p.pos.y + 1.4, p.pos.z, 0xffd6a8, 10, 0.45, true); }
+      if (arch > 0.2 && Math.random() < 0.5) tear(1, 0.4);
+      // folded as they come through, then thrown open and up; they are gone into the ash with the rest of him
+      setManWings(0.18 + 0.72 * op + Math.sin(t * 22) * 0.12 * (tr - op * 0.6), 1.35 * (1 - op), 0.8 * (1 - op), (0.4 * tr + 0.6 * op) * (1 - smoothstep(0.3, 0.8, bk)), -0.25);
       // and the fire that was leaving him turns round and comes back in
       for (let i = 0; i < (bk < 0.6 ? 2 : 0); i++) {
         const an = t * 9 + i * 3.14, R = 3.4 - 2.9 * k, c = Math.cos(an), s = Math.sin(an);
@@ -6971,7 +6995,7 @@ function updateCine(dt) {
     // nothing left of him but fire — and out of it, the bird
     C.burst = true;
     p.form = 'phoenix'; p.yaw = yaw; p.pitch = 0.1; p.speed = 26; p.vy = Math.max(p.vel.y, 2); p.bank = 0; p.turn = 0;
-    p.skyT = 0;
+    p.skyT = 0; body.scream = 0; p.burnT = 0;
     if (MORPH.kind === 'burn') ashToBird(); birdForm();   // (the man is ash; the bird is built out of it, from its heart outward)
     burst(p.pos.x, p.pos.y + 1, p.pos.z, 460, 36, 1.5);
     for (let i = 0; i < 120; i++) emit(p.pos.x + rnd(0.6), p.pos.y + 0.4 + Math.random() * 1.6, p.pos.z + rnd(0.6), rnd(14), rnd(10), rnd(14), 0.9 + Math.random() * 0.8, pick(ASH), -6);
@@ -7278,6 +7302,29 @@ function turnTick(dt) {
   const show = turnShown(); if (show !== HUDQ.turn) { HUDQ.turn = show; const b = $('formBtn'); b.classList.toggle('on', !!show); if (show) b.textContent = TOUCH ? show : 'Q · ' + show; }
 }
 // a burnout: the bird comes apart into ash; high up, the man falls
+// ── Turned back into a man, he is still on fire. For three seconds and more he burns: charred, lit from inside, flames and
+//    smoke coming off him, his mouth open. Falling, he thrashes, arms beating and legs kicking at nothing; with his feet
+//    under him he bends over and beats at himself (that part is in bodyLanguage). Then it goes out of him and he is
+//    himself again, smoking. It costs him nothing: it is what the change looks like, not a wound.
+function burnAlive(dt) {
+  const p = player, H = human;
+  if (p.form !== 'human' || p.cine || p.dive || p.swim || state === 'dead') { p.burnT = 0; setBurn(0); body.scream = 0; return; }
+  const T0 = p.burnT0 || 3.4, t = T0 - p.burnT; p.burnT = Math.max(0, p.burnT - dt);
+  const k = smoothstep(0.1, 0.5, t) * smoothstep(0, 1.4, p.burnT);   // (up as he is put together out of the ash; down over the last second and a half)
+  setBurn(0.9 * k, Math.random() * 0.8 * k);
+  fireFrom(Math.round(5 * k), 0.4, 2.6, 0.55);
+  if (Math.random() < k * dt * 45) emit(p.pos.x + rnd(0.25), p.pos.y + 0.7 + Math.random() * 1.1, p.pos.z + rnd(0.25), rnd(0.8) - p.vel.x * 0.1, 2 + Math.random() * 2.5, rnd(0.8) - p.vel.z * 0.1, 1.1 + Math.random(), pick(ASH), 3.5, 0.5);   // (the smoke off him)
+  fireLight.intensity = Math.max(fireLight.intensity, 7 * k); fireLight.position.set(p.pos.x, p.pos.y + 1.2, p.pos.z);
+  body.scream = smoothstep(0.25, 0.5, t) * smoothstep(2.2, 1.3, t);
+  if (!p.grounded && !p.wings && !p.climb) {   // falling: he thrashes
+    const a = Math.sin(time * 17), b = Math.sin(time * 13 + 1), L = (o, ax, v) => { o.rotation[ax] = lerp(o.rotation[ax], v, k * 0.85); };
+    L(H.armL, 'x', 1.4 + a * 1.1); L(H.armR, 'x', 1.4 - a * 1.1); L(H.armL, 'z', -0.9 - b * 0.4); L(H.armR, 'z', 0.9 - b * 0.4);
+    L(H.foreL, 'x', 1.0 + b * 0.6); L(H.foreR, 'x', 1.0 - b * 0.6);
+    L(H.legL, 'x', b * 0.8); L(H.legR, 'x', -b * 0.8); L(H.shinL, 'x', -0.9 + a * 0.5); L(H.shinR, 'x', -0.9 - a * 0.5); L(H.head, 'x', -0.5);
+    updateFace(dt);
+  }
+  if (p.burnT <= 0) { setBurn(0); body.scream = 0; }
+}
 function becomeHuman() {
   const p = player;
   if (p.form !== 'phoenix') return;
@@ -7291,6 +7338,7 @@ function becomeHuman() {
   human.group.rotation.y = p.yaw; camYaw = p.yaw; camYawOff = 0;
   resetPose(); setBurn(0);
   p.morphT = 0; p.ghost = { form: 'phoenix', t: 0, T: 0.95, ash: true }; ashToBoy();   // (the bird burns in to its heart while the boy is built up out of its ash)
+  p.burnT = p.burnT0 = 3.4; setTimeout(() => { if (player.burnT > 0 && player.form === 'human') { audio.sfx.scream?.(alt < 7 ? 0.6 : 0.9); netFx('scream'); } }, 420);   // (and the boy that is built is still on fire: see burnAlive)
   if (alt < 7) {
     p.pos.y = Math.max(p.pos.y - 2, floor);
     p.vel.set(dir3.x * p.speed * 0.12, 0, dir3.z * p.speed * 0.12);
@@ -7888,7 +7936,7 @@ function updateFace(dt, shut = 0) {
   for (const l of human.lids) l.scale.y = Math.max(0.05, b, shut);
   const v = heroVoiceOn() ? clamp(voiceLevel() * 9, 0, 1) : 0;
   body.voice = lerp(body.voice, v, damp(18, dt));
-  const want = Math.max(body.voice, clamp((ear.level - 0.05) * 1.6, 0, 1), body.tired * (0.35 + 0.35 * Math.sin(body.bph)));
+  const want = Math.max(body.voice, clamp((ear.level - 0.05) * 1.6, 0, 1), body.tired * (0.35 + 0.35 * Math.sin(body.bph)), body.scream || 0);   // (scream: his mouth wide open, while the wings come out of him, and while he burns)
   body.mouth = lerp(body.mouth, want, damp(22, dt));
   human.mouth.scale.y = 1;
   faceApply(human, FACE.on ? FACE.cur : null, damp(18, dt), body.mouth, true);
@@ -7980,7 +8028,7 @@ function bodyLanguage(dt, hs, swimming) {
   body.turn = lerp(body.turn, yr, damp(6, dt));
   body.acc = lerp(body.acc, (hs - body.hs) / Math.max(dt, 1e-3), damp(5, dt)); body.hs = hs;
   let rate = 9, curlL = RELAX, curlR = RELAX;
-  const air = !p.grounded && !p.climb, run = smoothstep(7.5, 14, hs), mv = air ? 0 : smoothstep(0.3, 3, hs), idle = air || p.climb ? 0 : 1 - mv;
+  const air = !p.grounded && !p.climb, run = smoothstep(3.2, 8.5, hs), spr = smoothstep(9.5, 15, hs), mv = air ? 0 : smoothstep(0.3, 3, hs), idle = air || p.climb ? 0 : 1 - mv;   // (run: from a walk to a run; spr: from a run to flat out)
   body.tired = lerp(body.tired, smoothstep(0.55, 0.85, body.exert) * idle * (state === 'talk' ? 0.4 : 1), damp(1.5, dt));
 
   if (p.climb) {
@@ -8037,13 +8085,13 @@ function bodyLanguage(dt, hs, swimming) {
     curlL = curlR = flail > 0.3 ? SPREAD : OPEN;
   } else {
     // ── on his feet: the gait. Stride length grows with speed, so his feet never slide on the ground.
-    const stride = lerp(4.6, 8.4, run);
+    const stride = lerp(4.6, lerp(5.0, 8.4, spr), run);   // (a run takes three steps a second; flat out, the steps get long)
     // turning on the spot, he steps round: the feet go through a few short steps as the body comes about
     const pivot = idle * smoothstep(0.6, 2.2, Math.abs(body.turn)) * (swimming ? 0 : 1);
     body.ph += (hs / stride * 6.2832 * (p.sliding ? 0.2 : 1) + pivot * 7.5) * dt;
     p.walkPhase = body.ph;
     const ph = body.ph, s1 = Math.sin(ph), A = Math.max(mv, pivot * 0.45) * (p.sliding ? 0.25 : 1) * (swimming ? 0.45 : 1);
-    const thigh = q => lerp(Math.sin(q) * 0.55, Math.sin(q) > 0 ? Math.sin(q) * 1.15 : Math.sin(q) * 0.62, run);
+    const thigh = q => lerp(Math.sin(q) * 0.55, (Math.sin(q) > 0 ? Math.sin(q) * 1.15 : Math.sin(q) * 0.62) * (0.8 + 0.3 * spr), run);
     // the knee bends twice in a step: a little as the heel takes his weight, a lot as the foot swings through
     const take = q => { const d = wrapAngle(q - 1.95); return Math.exp(-(d * d) / 0.12); };
     const shin = q => lerp(-Math.max(0, Math.sin(q - 1.3)) * 1.0 - 0.06 - take(q) * 0.24, -Math.max(0, Math.sin(q - 0.7)) * 2.05 - 0.3, run);
@@ -8053,18 +8101,18 @@ function bodyLanguage(dt, hs, swimming) {
     T.tlx = foot(ph) * A; T.trx = foot(ph + Math.PI) * A;
     // the arms go against the legs; running, the elbows lock near a right angle and pump
     // (the arms are a beat behind the legs, and the elbow bends as the arm comes forward)
-    const swing = lerp(0.42, 1.05, run) * A, sa = Math.sin(ph - 0.28);
+    const swing = lerp(0.5, 1.0 + 0.3 * spr, run) * A, sa = Math.sin(ph - 0.28);
     T.alx = -sa * swing + run * 0.15 * A; T.arx = sa * swing + run * 0.15 * A;
-    T.alz = -0.07 - run * 0.06; T.arz = 0.07 + run * 0.06;
+    T.alz = -0.17 - run * 0.1; T.arz = 0.17 + run * 0.1;   // (clear of his sides, so they are seen from behind)
     T.flx = lerp(0.18, 1.5, run * A) + Math.max(0, -sa) * lerp(0.32, 0.3, run) * A; T.frx = lerp(0.18, 1.5, run * A) + Math.max(0, sa) * lerp(0.32, 0.3, run) * A;
     T.wlx = T.wrx = 0.08 + run * 0.25;
     if (run > 0.4) curlL = curlR = [0.6, 0.72, 0.78, 0.78, 0.78];
     // the walk rides up over each planted foot; the run is lowest when a foot is under him and floats in between
-    T.py = 1 + lerp(Math.abs(Math.cos(ph)) * 0.04 - 0.02, Math.abs(s1) * 0.075 - 0.035, run) * A;
-    T.rx = -0.04 * run * A; T.ry = s1 * lerp(0.1, 0.06, run) * A; T.rz = s1 * 0.04 * A * (1 - run);
+    T.py = 1 + lerp(Math.abs(Math.cos(ph)) * 0.04 - 0.02, Math.abs(s1) * (0.085 + 0.03 * spr) - 0.04, run) * A;
+    T.rx = -(0.05 * run + 0.2 * spr) * A; T.ry = s1 * lerp(0.1, 0.13, run) * A; T.rz = s1 * 0.04 * A * (1 - run);   // (flat out, the whole of him leans into it)
     T.px = Math.cos(ph) * lerp(0.028, 0.012, run) * A;   // his weight goes over onto each foot in turn
     T.nx -= (T.py - 1) * 0.9;   // (and his head rides it out, so his eyes stay level)
-    T.cx = (-0.05 - run * 0.26) * A - clamp(body.acc * 0.012, -0.16, 0.16); T.cy = -s1 * lerp(0.12, 0.2, run) * A;
+    T.cx = (-0.05 - run * 0.22 - spr * 0.12) * A - clamp(body.acc * 0.012, -0.16, 0.16); T.cy = -s1 * lerp(0.14, 0.3, run) * A;   // (and his shoulders turn against his hips)
     T.nx = run * 0.22 * A; T.ny = -T.cy * 0.6;
     T.rz += -clamp(body.turn * hs * 0.012, -0.32, 0.32);   // he leans into a turn
     rate = lerp(9, 18, mv);
@@ -8142,6 +8190,10 @@ function bodyLanguage(dt, hs, swimming) {
   }
   if (CHOP.swing > 0 && p.form === 'human') { const u = 1 - CHOP.swing / 0.52, up = smoothstep(0, 0.42, u) * (1 - smoothstep(0.42, 0.56, u)), dn = smoothstep(0.42, 0.56, u) * (1 - smoothstep(0.75, 1, u));   // (the swing: up over the shoulder, and down into the trunk)
     T.arx += 2.6 * up + 0.9 * dn; T.alx += 2.2 * up + 0.8 * dn; T.frx += 0.6 * up; T.flx += 0.6 * up; T.arz -= 0.25 * up; T.alz += 0.25 * up; T.cx += -0.2 * up + 0.35 * dn; T.cy += 0.25 * up - 0.2 * dn; curlL = curlR = GRIP; rate = 18; }
+  if (p.burnT > 0 && p.grounded && !swimming) { const k = smoothstep(0, 1.4, p.burnT) * smoothstep(0.1, 0.5, (p.burnT0 || 3.4) - p.burnT), a = Math.sin(time * 15), b = Math.sin(time * 11 + 1.3);   // (still on fire from the change: bent over, beating it out on his chest and his arms)
+    T.cx += -0.45 * k; T.rx += -0.1 * k; T.py -= 0.07 * k; T.nx += 0.3 * k; T.rz += b * 0.07 * k; T.cy += a * 0.14 * k;
+    T.alx = lerp(T.alx, 1.25 + a * 0.5, k); T.arx = lerp(T.arx, 1.25 - a * 0.5, k); T.alz = lerp(T.alz, 0.45, k); T.arz = lerp(T.arz, -0.45, k);
+    T.flx = lerp(T.flx, 1.7 + b * 0.4, k); T.frx = lerp(T.frx, 1.7 - b * 0.4, k); if (k > 0.3) { curlL = curlR = OPEN; rate = 22; } }
   if (p.armsOut > 0.01) { const k = p.armsOut, z = 1.57 + (p.armsF || 0) * 0.7;   // (arms out, as the wings were: held while he stands, let down as he walks off)
     T.alx = lerp(T.alx, 0.05, k); T.arx = lerp(T.arx, 0.05, k); T.alz = lerp(T.alz, -z, k); T.arz = lerp(T.arz, z, k); T.flx = lerp(T.flx, 0.1, k); T.frx = lerp(T.frx, 0.1, k); if (k > 0.5) curlL = curlR = SPREAD; }
   applyBody(dt, rate);
@@ -10840,7 +10892,7 @@ addEventListener('keydown', e => { if (MENU.open && e.code === 'Escape') { e.sto
 addEventListener('keydown', e => { if (LOOK.open && e.code === 'Escape') { e.stopPropagation(); e.preventDefault(); lookShow(false); } }, true);
 
 // ── the sounds other players make, heard from where they are
-const FX_KINDS = { flap: () => audio.sfx.flap(0.8), beat: () => audio.sfx.flap(0.6), jump: () => audio.sfx.jump(), land: () => audio.sfx.land(0.6), ignite: () => audio.sfx.ignite(),
+const FX_KINDS = { scream: () => audio.sfx.scream?.(0.8), flap: () => audio.sfx.flap(0.8), beat: () => audio.sfx.flap(0.6), jump: () => audio.sfx.jump(), land: () => audio.sfx.land(0.6), ignite: () => audio.sfx.ignite(),
   rebirth: () => audio.sfx.rebirth(), wings: () => audio.sfx.wingsOpen(), swoop: () => audio.sfx.swoop(), roll: () => audio.sfx.roll(), impact: () => audio.sfx.impact(), ring: () => audio.sfx.ring(2, false, false) };
 function netFx(k) {
   if (!NET.on || !NET.ch) return;
@@ -34025,7 +34077,7 @@ function tick(dt) {
     if (player.ferry || player.mount) heat = 0;   // (in the boat, or on a god's back: he is carried)
     else if (player.cine) updateCine(dt);
     else if (COSMOS.on) cosmosFly(dt);   // (out in space, bird or man)
-    else if (player.form === 'human') { heat = lerp(heat, 0, damp(3, dt)); updateHuman(dt); }
+    else if (player.form === 'human') { heat = lerp(heat, 0, damp(3, dt)); updateHuman(dt); if (player.burnT > 0) burnAlive(dt); }
     else if (BIRD.auto && birdStep(dt)) {}   // (the bird has the air)
     else updatePhoenix(dt);
     if (state === 'play') updateStory(dt);
@@ -43081,7 +43133,7 @@ function plTick(dt) {
   if ((saveT -= dt) <= 0) { saveT = 20; saveGame(); }
   if (state === 'play' || state === 'talk') {
     if (p.cine) updateCine(dt);
-    else if (p.form === 'human') { heat = lerp(heat, 0, damp(3, dt)); updateHuman(dt); }
+    else if (p.form === 'human') { heat = lerp(heat, 0, damp(3, dt)); updateHuman(dt); if (p.burnT > 0) burnAlive(dt); }
     else updatePhoenix(dt);
   } else if (state === 'dead') updateDeath(dt);
   else if (state === 'photo') { if (photo.live && p.form === 'phoenix' && !p.perch && !p.sub) flyWings(dt, { boost: false, dive: 0, climb: 0.7 }); }

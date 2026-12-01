@@ -158,6 +158,19 @@ Tested without sound in a hidden browser, by the numbers and by screenshots. Nob
 - [ ] **Changed, what goes with them:** the thunder, the hill of water, the dead, the colour in the air and the weather come down with a bird when it is low (a stoop, or one that has come over you) and are gone when it is high. Check a bird passing high overhead does nothing to the ground.
 - [ ] Out in space they go round the globe two and a half times as fast.
 
+## The man, redrawn (1 December)
+
+Filmed without sound in a hidden browser, close up and in the game's own picture, desktop and phone size. Nobody has watched it move or heard the scream. The scream is made in the game (a buzz through the shape of an open mouth), measured only: about as loud at its peak as the wings failing, almost nothing above 2 kHz.
+
+- [ ] **Why he looked like a rectangle:** from behind, the cloak to his ankles covered his arms and legs, he was a dozen letters tall, and his limbs were thinner than one letter. The walk, run, jump and climb were all there and none of it could be seen.
+- [ ] **Changed, his shape:** the cloak is a long narrow scarf that streams behind him (it still shows his fire, lit from the neck down). Limbs a fifth thicker, bigger hands and feet, a slightly bigger head, a wide belt and the red sash round his waist, arms hanging clear of his sides. The camera on foot starts nearer (6.2 m, 8.5 on a phone; the wheel or a pinch still moves it). From behind you should see a head, shoulders, two arms swinging, a waist, a skirt and two legs.
+- [ ] **Changed, how he moves:** at walking pace on the keys (7 m/s) he runs now, three steps a second, elbows bent, shoulders turning against his hips. With SHIFT he sprints: long strides, the whole of him leaning into it, the scarf straight out behind.
+- [ ] **New, the wings come out of him:** when he turns into the bird (the leap from the ground, or the burn in the air) he is bent backward, fists down behind him, head thrown back, mouth open, and screams; the wings break out of his shoulder blades folded, in a spray of red, fire and feathers, then open all at once and hold him up; then he burns away and the bird comes. Each change is about four tenths of a second longer than it was. Check it does not get tiresome on the tenth time.
+- [ ] **New, he burns when he turns back:** made a man again (the sun, the fire running out), he is alight for about three and a half seconds: charred and glowing, flames and smoke coming off him, his mouth open, a second, shorter scream. Falling, he thrashes. On his feet he bends over and beats at himself. Then it goes out. It costs no fire and does no harm.
+- [ ] Other players near you hear the scream too, from where it happened.
+- [ ] Other players' figures and the gods' are built by the same hand, so they have the new shape as well; theirs do not scream or burn.
+- [ ] Not done: no new climbing or swimming moves (the ones there are now show); the quick change with wings out (bird to gliding man and back) is as it was.
+
 ## Devices (never tested on real hardware, so worth a look)
 - [ ] **Phone:** touch and tilt, the one ICARUS menu button, two fingers to blow wind.
 - [ ] **New, phone sharpness:** letters are drawn on the phone's own pixels (3x on most phones), so everything should look crisper. If it gets choppy, it drops back to 2x by itself.
