@@ -3,7 +3,7 @@
 // away (nothing renamed, nothing rewritten), so there is a quarter less to fetch and a third less for a phone to read
 // before the title comes up. The files in the repo stay as they are written; this is run on the copy that is deployed.
 //
-//   node tools/build.mjs <folder>      index.html (its stylesheets and the game's script), audio.js and xr.js, in place
+//   node tools/build.mjs <folder>      index.html (its stylesheets and the game's script), audio.js, xr.js and world/greece.js, in place
 //
 // It needs esbuild (`npx --no-install esbuild`). Anything it cannot shrink, or that does not parse afterwards, is left
 // exactly as it was, and it says so and exits 1: a deploy can go ahead with the files as written.
@@ -41,8 +41,8 @@ let failed = false;
     fs.writeFileSync(file, out); console.log(`index.html  ${kb(src.length)} -> ${kb(out.length)}`);
   } catch (e) { failed = true; console.error('index.html left as written: ' + e.message); } }
 
-// the two modules it loads
-for (const name of ['audio.js', 'xr.js']) {
+// the modules it loads (world/greece.js only when the address asks for the new world)
+for (const name of ['audio.js', 'xr.js', 'world/greece.js']) {
   const file = path.join(dir, name); if (!fs.existsSync(file)) continue;
   const src = fs.readFileSync(file, 'utf8');
   try { const js = shrink(src, 'js'); if (!parses(js)) throw new Error('it did not parse afterwards'); fs.writeFileSync(file, js + '\n'); console.log(`${name.padEnd(11)} ${kb(src.length)} -> ${kb(js.length)}`); }
