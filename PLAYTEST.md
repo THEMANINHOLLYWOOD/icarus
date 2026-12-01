@@ -171,6 +171,24 @@ Filmed without sound in a hidden browser, close up and in the game's own picture
 - [ ] Other players' figures and the gods' are built by the same hand, so they have the new shape as well; theirs do not scream or burn.
 - [ ] Not done: no new climbing or swimming moves (the ones there are now show); the quick change with wings out (bird to gliding man and back) is as it was.
 
+## The new world, first slice: Crete and the sea to Ikaria (1 December)
+
+Open it with `?world=greece` on the address (locally: `http://localhost:8131/?world=greece`). Tested without sound in a hidden browser, desktop and phone size, by numbers and pictures. Nobody has flown it. Not checked in Safari or on a real phone.
+
+- [ ] **You wake at Knossos**, on your feet. New players too: no opening over Crete, no fall onto Olympus. The line under you says where you are.
+- [ ] **Jump and take fire** as usual. The nearest places show their name and distance in the air (DIA, THERA, IKARIA). N steps through them as marks: a light stands over the place and a wind is laid to it.
+- [ ] **The crossing:** Knossos to Ikaria is 20.5 km, north-north-east. A bird left alone holds about 64 m/s in a shallow glide, which makes it a little over 5 minutes; a ring on the way threw the test bird to 266 m/s, and hyper crosses in half a minute. Asked for: 4 to 5 minutes. Does it feel long enough, or too long?
+- [ ] **Crete bulges at Knossos.** The palace and its road to the harbour are full size (5.6 km), on an island that is 3 to 6 km wide everywhere else, so a broad smooth tongue of land runs north to Amnisos. Look at it from the air. It is one constant to shrink.
+- [ ] **Ikaria's cliff** (full size, 1 km) stands out as a nub at the island's south-east end.
+- [ ] **Thera** is a ring with its caldera flooded and no islands in the middle. From Knossos it lies north-north-west; in the real world it is north-north-east. The sea between the islands is stretched and turned to make room for the full-size places.
+- [ ] **The small islands** (1:30) are specks a few hundred metres long. Are Paros, Levitha and Kalymnos big enough to steer by?
+- [ ] **Ground arrives as you fly:** it should never show holes or steps. Flying very fast, far hills may sharpen a moment after they appear.
+- [ ] **Dying, and Delete,** bring you back to Knossos, not to Olympus. The sun still burns at the top of the sky. Space and the way down through the sea are shut there.
+- [ ] **Nothing is saved from there** and nothing is written to the live world: your save at home is untouched, and the map (M), your marks and the other players you see are that world's own.
+- [ ] **Not there yet:** Knossos itself (bare ground and trees stand where the palace will), Athens, Olympus, the mainland, the stone Titans, burnt country, real place names beyond the twenty-one marked.
+- [ ] **Left from the old country, say if they should go:** the rings to fly through, and gods who come to wait for you (in the open: no marble temple rises there).
+- [ ] **Gone there:** the old country's regulars, its areas to find and name, caves, monasteries on their rocks, villages, sky islands.
+
 ## Devices (never tested on real hardware, so worth a look)
 - [ ] **Phone:** touch and tilt, the one ICARUS menu button, two fingers to blow wind.
 - [ ] **New, phone sharpness:** letters are drawn on the phone's own pixels (3x on most phones), so everything should look crisper. If it gets choppy, it drops back to 2x by itself.

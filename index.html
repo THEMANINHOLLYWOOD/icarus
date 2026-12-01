@@ -21687,7 +21687,7 @@ const stoneBox = (S, x, z, th, w, d, y0, y1, what) => { const b = { x, z, c: Mat
 const stoneFloor = (S, x, z, th, w, d, top) => ROCKS.floors.push({ x, z, c: Math.cos(th), s: Math.sin(th), hw: w / 2, hd: d / 2, top, S });
 function meteoraAt(cx, cz) {   // is there a stand of rock in this square of country, and where
   const r = mulberry32((cx * 92837111) ^ (cz * 689287499) ^ 0x3e7e), C = 2600;
-  if (r() > 0.58) return null;
+  if (r() > 0.58 || (cz + 1) * C < GRW_Z) return null;   // (none in the new world: the rocks of the monasteries belong to the old country)
   const x = (cx + 0.18 + r() * 0.64) * C, z = (cz + 0.18 + r() * 0.64) * C, h = overHeight(x, z);
   if (h < WATER + 14 || h > 430 || Math.hypot(x - MOUNT.x, z - MOUNT.z) < MOUNT.R * 1.15 || Math.hypot(x - CRETE.x, z - CRETE.z) < 3900 || Math.hypot(x - MYKONOS.x, z - MYKONOS.z) < 900 || volcanoNear(x, z, 700) || Math.hypot(x - DUNE.x, z - DUNE.z) < DUNE.R + 500) return null;   // (and none in the sand sea)
   return { id: `m${cx}_${cz}`, kind: 'meteora', x, z, seed: (r() * 2 ** 31) | 0, R: 240 };

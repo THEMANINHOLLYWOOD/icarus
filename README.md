@@ -32,6 +32,20 @@ What is deployed is the same code with its comments and spacing taken out, which
 about a quarter less to download: `node tools/build.mjs <folder>` does that to a copy
 (it needs `esbuild`; nothing is renamed or rewritten, and the files here stay as written).
 
+### The new world (being built)
+
+All of Greece from real elevation, at mixed scales, is being built beside the world that is live. Add
+`?world=greece` to the address to open it; without that nothing is different. The first piece is Crete
+and the sea north to Ikaria.
+
+- Its ground is height tiles under `world/greece/<build>/`, read by `world/greece.js`. The tiles are build
+  output and are not in git: `python3 tools/terrain/build.py slice` makes them (Python 3.9 or later with
+  `tools/terrain/requirements.txt`; the first run downloads about 127 MB of elevation into
+  `~/.cache/icarus-terrain`, after that about two and a half minutes). The build tests the map and draws it
+  into `world/greece/<build>/pictures/`. Every scale is a constant in `tools/terrain/config.py`.
+- A deployed copy must carry `world/` (the module and the built tiles) or the switch does nothing.
+- What the map is made from, and the credit that must ship with it, is in `DATA_SOURCES.md`.
+
 ## Controls
 
 Space to jump and to beat your wings, hold to climb · WASD / mouse to steer ·
