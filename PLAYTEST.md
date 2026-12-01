@@ -135,6 +135,10 @@
 
 - [ ] **New, a second look, `Sculpted`:** in the menu under VISUALS (or type `/look sculpted`; `/look classic` goes back). Everything is modelled by the light: the sunny side of a thing warm and bright, its shade cool and darker, a shadow where one thing stands close in front of another, far things pale, outlines of near things inked. The `light` slider sets how hard. Classic and every other look are exactly as they were.
 
+- [ ] **New, a bigger top to the mountain:** the meadow on Olympus is 460 m by 380 m (it was 300 by 250). The start, the thrones and the leap are where they were; the new room is east, west and south. The Sacred Way runs on to the new south rim.
+- [ ] **New, the Great Hall:** south-west of the house, across a paved way from the Sacred Way. No roof: a colonnade, four long tables laid, the high table on its dais with a chair in each god's colour, the twelve banners, and candles hanging in the air. Walk in between the columns, or fly down into it.
+- [ ] **New, the Picture House:** second storey, east wing (where the Gate Room was). Benches, an aisle, and a film on the far wall, in letters. It runs only while you are in the room and makes no sound. It shows the game's own film.
+
 ## Devices (never tested on real hardware, so worth a look)
 - [ ] **Phone:** touch and tilt, the one ICARUS menu button, two fingers to blow wind.
 - [ ] **New, phone sharpness:** letters are drawn on the phone's own pixels (3x on most phones), so everything should look crisper. If it gets choppy, it drops back to 2x by itself.

@@ -1520,14 +1520,17 @@ const EDGE = { x: MOUNT.x - 3, z: MOUNT.z - 26 };   // the north lip of the summ
 // cliffs, three hundred metres across and two hundred and fifty deep: short alpine turf, worn pale where the rock comes
 // through, white and blue with small flowers. The shrines of the Twelve are at the back of it, past the needle; the front
 // is left open, a meadow running to the lip, and from the lip the north face drops sheer: the leap is a leap.
-const TABLE = { cz: 110, rx: 150, rz: 128 };   // (its middle, south of the peak; its half-width; its half-depth)
+// (Grown, 30 November: it was three hundred across and two hundred and fifty deep. It is four hundred and sixty by three
+//  hundred and eighty now, the north lip and the leap exactly where they were: the room is to the east, the west and the south.)
+const TABLE = { cz: 172, rx: 230, rz: 190 };   // (its middle, south of the peak; its half-width; its half-depth)
 // the top of the mountain, where it is turf and not snow (h: the ground's height there)
-const meadK = (x, z, h) => { const dx = x - MOUNT.x, dz = z - MOUNT.z; return dx * dx + dz * dz > 320 * 320 ? 0 : smoothstep(SUMMIT - 34, SUMMIT - 10, h); };
+const meadK = (x, z, h) => { const dx = x - MOUNT.x, dz = z - MOUNT.z; return dx * dx + dz * dz > 460 * 460 ? 0 : smoothstep(SUMMIT - 34, SUMMIT - 10, h); };
 // where the table is paved (the Sacred Way, the ring through the shrines) or built on: no grass grows through it
 function tablePaved(x, z) {
   const dx = x - MOUNT.x, dz = z - MOUNT.z, ax = Math.abs(dx), v = dz - PAL.ZF; if (dz < 20 || dz > TABLE.cz + TABLE.rz) return false;
   if ((ax < 63.5 && v > -9.5 && v < 86.5) || (ax < 19.5 && v > -24 && v <= -9.5) || (ax < 76 && v > 12 && v < 28) || (ax < 11 && v >= 86.5 && v < 93)) return true;   // (the house on its podium, and its stairs)
   if ((Math.abs(ax - 15) < 2.6 && dz > 22 && dz < 61) || (Math.abs(dz - 24) < 2.6 && ax < 17.5) || (ax < 2.7 && v > 86)) return true;   // (the Way)
+  if ((dx > -82.6 && dx < -25.4 && v > 123.4 && v < 224.6) || (dx > -28 && dx < 0 && Math.abs(v - 134) < 2.4)) return true;   // (the Great Hall, and the way across to it from the Sacred Way)
   if ((dx - 94) ** 2 + (v - 5) ** 2 < 40 * 40 || (ax - 31) ** 2 + (v + 15) ** 2 < 16 || (dx + 100 > -3.6 && dx + 100 < 3.6 && v > -49 && v < 31 && Math.abs(((v + 45) % 18 + 18) % 18 - 0) < 3.6)) return true;   // (the theatre, the fountains, the mills)
   return false;
 }
@@ -22721,7 +22724,7 @@ function buildSanctuaries(acc, ids) {
   { const oz = z1 + 4; for (let k = 0; k < 7; k++) { const a = -1.3 + k * 2.6 / 6, px = cx + Math.sin(a) * 13, pz = oz + Math.cos(a) * 13 - 6, g = terrainAt(px, pz);
       part(acc, G.islandTop, px, g + 4, pz, 0.6, 8, 0.6, marble); box(acc, 1.5, 0.5, 1.5, px, g + 8.2, pz, gold); CROWN.boxes.push(crownBox(px, pz, 0, 1.2, 1.2, g, g + 8.5, 'the columns at the south rim')); }
     lookout('THE SOUTH RIM', cx, terrainAt(cx, oz) + 0.2, oz, 7, 'over'); }
-  SANCT.built = true; grassRetile(cx, MOUNT.z + 110, 175);   // (the turf that had grown where the house now stands)
+  SANCT.built = true; grassRetile(cx, MOUNT.z + TABLE.cz, 260);   // (the turf that had grown where the house now stands)
 }
 // what burns in them: a bowl of fire for each, and a pillar of the god's light standing up out of it for a while after a gift
 function sanctMeshes() {
@@ -22962,7 +22965,7 @@ function trkUpdate(dt, on, play) {
 function palTier(L) { return L <= 4 ? { u: 50, f: 4, e: 78 } : L <= 6 ? { u: 46, f: 8, e: 74 } : L === 7 ? { u: 42, f: 12, e: 70 } : { u: 38, f: 16, e: 66 }; }
 function buildPalace(grp) {
   const P = PAL, ox = MOUNT.x, oz = MOUNT.z + P.ZF, H = P.H, Y0 = P.Y0 = Math.round((SUMMIT + 8) * 10) / 10, Yl = L => Y0 + (L - 1) * H;
-  P.yTop = Yl(9) + 40; P.x0 = ox - 132; P.x1 = ox + 140; P.z0 = oz - 72; P.z1 = oz + 96; P.ix0 = ox - 58; P.ix1 = ox + 58; P.iz0 = oz - 4; P.iz1 = oz + 81;
+  P.yTop = Yl(9) + 40; P.x0 = ox - 132; P.x1 = ox + 140; P.z0 = oz - 72; P.z1 = oz + 232; P.ix0 = ox - 58; P.ix1 = ox + 58; P.iz0 = oz - 4; P.iz1 = oz + 81;
   for (let i = 0; i <= P.N + 1; i++) P.lv[i] = [];
   const EX = [], IN = [], AE = L => EX[L] || (EX[L] = newAcc()), AI = L => IN[L] || (IN[L] = newAcc());
   const X = u => ox + u, Z = v => oz + v, lo = Math.min, hi = Math.max;
@@ -23196,8 +23199,15 @@ function buildPalace(grp) {
     for (const sd of [-1, 1]) { room('THE VESTIBULE', 1, sd * 38, sd * 50, 34, 42); jar(1, sd * 48, 36, 1.3); } }
   // the second: the library in the west wing; in the east, the gate room (the way to the other world)
   { const y = Yl(2); room('THE LIBRARY', 2, -50, -24, 42, 78); door('THE LIBRARY', 2, -24, 46); for (const v of [50, 56, 62, 68]) { shelf(2, 'u', v, -48, -40); shelf(2, 'u', v, -36, -28); } shelf(2, 'v', -49.2, 44, 76, y, 6); table(2, -32, 74, 5, 1.6); lamp(2, -38, 45, y); lamp(2, -38, 75, y); rug(2, -39, -37, 47, 73, [0.2, 0.3, 0.5]);
-    room('THE GATE ROOM', 2, 24, 50, 42, 78); door('THE GATE ROOM · ANOTHER WORLD', 2, 24, 46, '#ffb46a'); P.gate = { x: X(40), y, z: Z(62), lx: X(31), lz: Z(62) }; for (const v of [50, 74]) { lamp(2, 44, v, y, 1.3); banner(AI(2), 49, v, y + 7.4, 'v', [1.0, 0.54, 0.24]); } rug(2, 27, 37, 58, 66, [0.5, 0.2, 0.5]);
-    vis(AI(2), 37.4, 42.6, 59, 65, y, y + 0.35, MAR); vis(AI(2), 37.2, 42.8, 58.8, 65.2, y, y + 0.1, GOLD); }
+    // THE PICTURE HOUSE (the Gate Room, when the way to the other world was a ring in here: it goes by the globe now). A dark
+    // room, benches in rows with an aisle between, a lantern at the back, and on the far wall a picture that moves: a film,
+    // thrown the width of the wall and drawn in letters like everything else (palFilm: it runs only while someone is in the room, and makes no sound).
+    room('THE PICTURE HOUSE', 2, 24, 50, 42, 78); door('THE PICTURE HOUSE · A FILM IS SHOWING', 2, 24, 46, '#ffb46a'); P.film = { x: X(37), y: y + 5.9, z: Z(77.1), w: 17.6, h: 9.9, y0: y, cx: X(37), cz: Z(60), mesh: null, v: null, bad: false };
+    vis(AI(2), 27.6, 46.4, 77.25, 77.55, y + 0.7, y + 11.1, DARK); vis(AI(2), 27.3, 46.7, 77.3, 77.6, y + 0.5, y + 0.7, GOLD); vis(AI(2), 27.3, 46.7, 77.3, 77.6, y + 11.1, y + 11.3, GOLD);   // (the wall it is thrown on, framed)
+    for (const sd of [27.45, 46.55]) vis(AI(2), sd - 0.15, sd + 0.15, 77.3, 77.6, y + 0.5, y + 11.3, GOLD);
+    for (let k = 0; k < 6; k++) { const v = 52 + k * 3.6; for (const [b0, b1] of [[28.6, 35.8], [38.2, 47.4]]) { bench(2, b0, b1, v, v + 0.7); vis(AI(2), b0, b1, v - 0.12, v, y + 0.55, y + 1.1, TIMBER); for (const u of [b0 + 0.2, (b0 + b1) / 2, b1 - 0.2]) vis(AI(2), u - 0.08, u + 0.08, v + 0.1, v + 0.6, y, y + 0.4, TIMBER); } }   // (each with a back to it, facing the picture)
+    rug(2, 36.2, 37.8, 46, 76, [0.5, 0.12, 0.12]); for (const v of [49, 75]) lamp(2, 48.8, v, y, 1.0);
+    vis(AI(2), 36.3, 37.7, 43.6, 45.2, y, y + 1.7, TIMBER); box(AI(2), 0.9, 0.7, 1.3, X(37), y + 2.05, Z(44.5), BRONZE); part(AI(2), G.ico0, X(37), y + 2.05, Z(45.25), 0.24, 0.24, 0.24, LAMP); }   // (the lantern it comes out of)
   // the fifth and sixth are one: THE NAVE, the great dormitory, two storeys high from end to end of the north block, a gate in
   // each end and the EYE across its middle, so a bird can fly it east to west or north to south. Beds down both sides.
   { const BLK = [[0.2, 0.3, 0.55], [0.55, 0.16, 0.16], [0.2, 0.42, 0.25], [0.5, 0.36, 0.14], [0.36, 0.2, 0.45]];
@@ -23271,6 +23281,43 @@ function buildPalace(grp) {
     for (let k = 0; k < 9; k++) { const an = A0 + 0.1 + k * (A1 - A0 - 0.2) / 8, rr = R1 + 7; cypress(cu + Math.cos(an) * rr, cv + Math.sin(an) * rr, 0.9 + (k % 2) * 0.2); }
     for (const sd of [-1, 1]) { const u = su + 2.4, v = cv + sd * 12; part(a, G.ico0, X(u), g0 + 2.1, Z(v), 0.55, 0.24, 0.55, BRONZE); part(a, G.ico0, X(u), g0 + 2.45, Z(v), 0.34, 0.5, 0.34, LAMP); box(a, 0.6, 1.2, 0.6, X(u), g0 + 1.5, Z(v), MAR); P.fires.push({ x: X(u), y: g0 + 2.7, z: Z(v), c: LAMP, k: 1.3 }); }
     spot('THE AMPHITHEATRE', cu, cv, yT + 10); P.theatre = { u: cu, v: cv, su, g0 }; }
+  // ── THE GREAT HALL. On the ground the table gained to the south, west of the Sacred Way: a dining hall a hundred metres long
+  //    with no roof but the sky. A floor of marble three steps up from the turf; a colonnade down both sides and a gable over
+  //    the door; four tables the length of it, a bench down each side of each, laid; at the far end a dais and the high
+  //    table across it, with twelve chairs behind, one in each god's colour; the banners of the Twelve hung from the beams;
+  //    and over the tables a hundred candles hanging in the air at no height in particular, as if nothing held them. A bird
+  //    can come down into it from above. A paved way crosses to it from the Sacred Way.
+  { const a = AE(0), u0 = -80, u1 = -28, v0 = 126, v1 = 222, um = (u0 + u1) / 2, yF = Y0 + 0.4, hC = 13, RED = [0.5, 0.12, 0.12];
+    vis(a, u0 - 2.4, u1 + 2.4, v0 - 2.4, v1 + 2.4, yF - 6, yF - 0.8, MAR2); vis(a, u0 - 1.2, u1 + 1.2, v0 - 1.2, v1 + 1.2, yF - 6, yF - 0.4, MAR); vis(a, u0, u1, v0, v1, yF - 6, yF, MAR);
+    floorAt(u0 - 2.4, u1 + 2.4, v0 - 2.4, v1 + 2.4, yF - 0.8); floorAt(u0 - 1.2, u1 + 1.2, v0 - 1.2, v1 + 1.2, yF - 0.4); floorAt(u0, u1, v0, v1, yF);
+    vis(a, um - 1.7, um + 1.7, v0 + 0.5, v1 - 18.4, yF, yF + 0.05, RED); for (const sd of [-1, 1]) vis(a, um + sd * 1.7 - 0.12, um + sd * 1.7 + 0.12, v0 + 0.5, v1 - 18.4, yF, yF + 0.07, GOLD);   // (a runner down the middle, to the dais)
+    // the colonnade, and what it carries: a beam down each side, lighter ones across every other pair, a gable over the door
+    const pillar = (u, v) => { colm(a, u, v, yF, hC, 0.95, MAR, GOLD, false); solid(u - 0.8, u + 0.8, v - 0.8, v + 0.8, yF, yF + hC, 'a column of the Great Hall', true); };
+    let nv = 0; for (let v = v0 + 1.6; v <= v1 - 1.5; v += 8.44, nv++) { for (const u of [u0 + 1.6, u1 - 1.6]) pillar(u, v); if (nv % 2 === 0 && nv > 0) vis(a, u0 + 1, u1 - 1, v - 0.4, v + 0.4, yF + hC + 0.15, yF + hC + 0.9, MAR2); }
+    for (const u of [u0 + 11.4, u0 + 21.2, u1 - 21.2, u1 - 11.4]) pillar(u, v0 + 1.6);   // (four more across the front: the door is the gap in the middle)
+    for (const u of [u0 + 1.6, u1 - 1.6]) { vis(a, u - 1.1, u + 1.1, v0, v1, yF + hC, yF + hC + 1.1, MAR); vis(a, u - 1.25, u + 1.25, v0 - 0.1, v1 + 0.1, yF + hC + 1.1, yF + hC + 1.35, GOLD); solid(u - 1.1, u + 1.1, v0, v1, yF + hC, yF + hC + 1.35, 'a beam of the Great Hall', true); }
+    vis(a, u0, u1, v0 + 0.5, v0 + 2.7, yF + hC, yF + hC + 1.1, MAR); part(a, G.gable, X(um), yF + hC + 1.1, Z(v0 + 1.6), u1 - u0 + 2.4, 5.2, 2.4, MAR, 0); solid(u0, u1, v0 + 0.5, v0 + 2.7, yF + hC, yF + hC + 6.2, 'the gable of the Great Hall', true);
+    vis(a, u0, u1, v1 - 2.7, v1 - 0.5, yF + hC, yF + hC + 1.1, MAR);
+    // the four tables: boards on trestles, a bench down each side, and laid (a plate at every place, a bowl of fruit and a candle by turns down the middle)
+    const FRUIT = [[0.85, 0.2, 0.16], [0.9, 0.62, 0.14], [0.45, 0.2, 0.5], [0.42, 0.62, 0.22]];
+    for (const [ti, u] of [um - 17, um - 6.6, um + 6.6, um + 17].entries()) { const t0 = v0 + 8, t1 = v1 - 24;
+      vis(a, u - 1.15, u + 1.15, t0, t1, yF + 0.92, yF + 1.08, TIMBER2); solid(u - 1.15, u + 1.15, t0, t1, yF, yF + 1.08, 'a table of the Great Hall', true);
+      for (let v = t0 + 1, k = 0; v < t1; v += 5.2, k++) { vis(a, u - 0.95, u + 0.95, v - 0.12, v + 0.12, yF, yF + 0.92, TIMBER); for (const sd of [-1, 1]) vis(a, u + sd * 1.95 - 0.07, u + sd * 1.95 + 0.07, v - 0.2, v + 0.2, yF, yF + 0.45, TIMBER);
+        if (k % 2) part(a, G.ico0, X(u), yF + 1.3, Z(v + 2.6), 0.42, 0.26, 0.42, FRUIT[(k + ti) % 4]); else { vis(a, u - 0.05, u + 0.05, v + 2.55, v + 2.65, yF + 1.08, yF + 1.6, GOLD); part(a, G.ico0, X(u), yF + 1.72, Z(v + 2.6), 0.09, 0.16, 0.09, LAMP); } }
+      for (const sd of [-1, 1]) { vis(a, u + sd * 1.95 - 0.28, u + sd * 1.95 + 0.28, t0, t1, yF + 0.45, yF + 0.57, TIMBER); for (let v = t0 + 1.3; v < t1; v += 2.6) part(a, G.ico0, X(u + sd * 0.72), yF + 1.1, Z(v), 0.24, 0.04, 0.24, GOLD); } }
+    // the dais, the high table across it, and the twelve chairs
+    { const yD = yF + 0.9; vis(a, u0 + 4, u1 - 4, v1 - 19.4, v1 - 3, yF, yF + 0.45, MAR); floorAt(u0 + 4, u1 - 4, v1 - 19.4, v1 - 3, yF + 0.45); vis(a, u0 + 5, u1 - 5, v1 - 18.2, v1 - 3, yF, yD, MAR2); floorAt(u0 + 5, u1 - 5, v1 - 18.2, v1 - 3, yD);
+      vis(a, um - 17.5, um + 17.5, v1 - 13.1, v1 - 10.9, yD + 0.92, yD + 1.08, TIMBER2); vis(a, um - 17.5, um + 17.5, v1 - 13.14, v1 - 13.06, yD + 0.15, yD + 0.92, RED); vis(a, um - 17.5, um + 17.5, v1 - 13.16, v1 - 13.04, yD + 0.1, yD + 0.16, GOLD); solid(um - 17.5, um + 17.5, v1 - 13.1, v1 - 10.9, yD, yD + 1.08, 'the high table', true);
+      ids.forEach((id, i) => { const hex = PATRONS[id][0], u = um - 15.95 + i * 2.9, v = v1 - 9.3; vis(a, u - 0.6, u + 0.6, v - 0.55, v + 0.55, yD, yD + 0.55, TIMBER); vis(a, u - 0.62, u + 0.62, v + 0.45, v + 0.62, yD, yD + 2.7, tint(hex, 0.9)); part(a, G.oct, X(u), yD + 3.05, Z(v + 0.53), 0.22, 0.36, 0.22, glow(hex)); part(a, G.ico0, X(u), yD + 1.1, Z(v - 1.3), 0.26, 0.05, 0.26, GOLD); }); }
+    // the banners of the Twelve, six down each side, hung from the beams and facing in
+    ids.forEach((id, i) => { const sd = i % 2 ? 1 : -1, v = v0 + 10 + Math.floor(i / 2) * 14.6; banner(a, sd < 0 ? u0 + 3.2 : u1 - 3.2, v, yF + hC - 0.2, 'v', tint(PATRONS[id][0], 0.95), 3.6, 8.6); });
+    // the candles
+    { const rc = mulberry32(4117); for (let i = 0, n = TOUCH ? 50 : 110; i < n; i++) { const u = u0 + 5 + rc() * (u1 - u0 - 10), v = v0 + 6 + rc() * (v1 - v0 - 28), y = yF + 5 + rc() * 5.5;
+        vis(a, u - 0.06, u + 0.06, v - 0.06, v + 0.06, y - 0.6, y, [0.93, 0.9, 0.8]); part(a, G.ico0, X(u), y + 0.14, Z(v), 0.11, 0.2, 0.11, LAMP); if (i % 9 === 0) P.fires.push({ x: X(u), y: y + 0.25, z: Z(v), c: LAMP, k: 0.8 }); } }
+    // a bowl of fire either side of the door, and the way across from the Sacred Way
+    for (const sd of [-1, 1]) { const u = um + sd * 8.4, v = v0 - 5.5, g = gY(u, v); box(a, 1.7, 2.2, 1.7, X(u), g + 1.1, Z(v), MAR); box(a, 2.0, 0.2, 2.0, X(u), g + 2.3, Z(v), GOLD); part(a, G.ico0, X(u), g + 2.75, Z(v), 1.15, 0.5, 1.15, BRONZE); part(a, G.ico0, X(u), g + 3.35, Z(v), 0.72, 1.0, 0.72, LAMP); P.fires.push({ x: X(u), y: g + 3.8, z: Z(v), c: LAMP, k: 2.2 }); solid(u - 0.9, u + 0.9, v - 0.9, v + 0.9, g, g + 2.4, 'a bowl of fire', true); }
+    for (let u = -3.2, k = 0; u > u1 + 2.6; u -= 2.6, k++) box(a, 2.45, 0.6, 4.2, X(u), gY(u, 134) - 0.22, Z(134), k % 6 ? MAR : MAR2);
+    room('THE GREAT HALL', 1, u0, u1, v0, v1); door('THE GREAT HALL · A PLACE AT THE TABLE', 1, um, v0 - 1.5, '#ffd27a'); spot('THE GREAT HALL', um, (v0 + v1) / 2, yF + hC + 12); P.hall = { x: X(um), y: yF, z: Z((v0 + v1) / 2), u0, u1, v0, v1 }; }
   // cypresses down both sides of the house, and by the great stair
   for (const sd of [-1, 1]) { for (let v = 2; v < 80; v += 13) if (v < 12 || v > 30) cypress(sd * 67.5, v, 1 + (Math.round(v) % 3) * 0.12); for (const v of [-9.5, -21]) cypress(sd * 22.5, v, 0.85); }
   // ── TRINKETS: things out of the old stories, kept all over the house, each on its stand, each with what is told of it.
@@ -23433,8 +23480,16 @@ function palLife(dt, on, far) {
   // the bell, on the hour
   { const h = Math.floor(dayT * 24); if (h !== P.hour) { if (P.hour >= 0 && P.bell && far < 320 * 320) { (audio.sfx.bell || audio.sfx.chime)?.(); for (let i = 0; i < 30; i++) emit(P.bell.x + rnd(1), P.bell.y + rnd(1), P.bell.z + rnd(1), rnd(3), rnd(3), rnd(3), 0.9, [2.2, 1.6, 0.7]); } P.hour = h; } }
 }
+function palFilm() {
+  const F = PAL.film; if (!F) return; const p = player, near = realm === 'over' && state !== 'title' && p.pos.y > F.y0 - 2 && p.pos.y < F.y0 + 11 && Math.abs(p.pos.x - F.cx) < 16 && Math.abs(p.pos.z - F.cz) < 22;
+  if (near && !F.mesh && !F.bad) { try { const v = F.v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; v.src = new URL('./video/hero-1280.mp4', location.href).href;
+      const t = new THREE.VideoTexture(v); t.colorSpace = THREE.SRGBColorSpace; F.mesh = new THREE.Mesh(new THREE.PlaneGeometry(F.w, F.h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); F.mesh.position.set(F.x, F.y, F.z); F.mesh.rotation.y = Math.PI; scene.add(F.mesh); } catch { F.bad = true; } }
+  if (!F.mesh) return; F.mesh.visible = near;
+  if (!F.fit && F.v.videoWidth) { F.fit = true; F.mesh.scale.y = F.w * F.v.videoHeight / F.v.videoWidth / F.h; }   // (the picture's own shape, whatever film it is)
+  if (near && F.v.paused) { const pr = F.v.play(); if (pr && pr.catch) pr.catch(() => {}); } else if (!near && !F.v.paused) F.v.pause();
+}
 function updatePalace(dt) {
-  const P = PAL, p = player; if (!P.built) return; P.t += dt;
+  const P = PAL, p = player; if (!P.built) return; P.t += dt; palFilm();
   const hx = MOUNT.x, hz = MOUNT.z + P.ZF + 38, far = (p.pos.x - hx) ** 2 + (p.pos.z - hz) ** 2, on = realm === 'over' && far < 1300 * 1300;
   if (P.mill) P.mill.rotation.z += dt * 0.45;
   if (!P.guideEl) { const mk = (g, c) => { const el = document.createElement('div'); el.className = 'mk wp'; el.innerHTML = `<b>${g}</b><span></span>`; el.style.color = c; el.style.display = 'none'; $('markers').appendChild(el); return el; };
