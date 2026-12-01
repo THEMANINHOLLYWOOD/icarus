@@ -139,6 +139,10 @@
 - [ ] **New, the Great Hall:** south-west of the house, across a paved way from the Sacred Way. No roof: a colonnade, four long tables laid, the high table on its dais with a chair in each god's colour, the twelve banners, and candles hanging in the air. Walk in between the columns, or fly down into it.
 - [ ] **New, the Picture House:** second storey, east wing (where the Gate Room was). Benches, an aisle, and a film on the far wall, in letters. It runs only while you are in the room and makes no sound. It shows the game's own film.
 
+- [ ] **New, the gods' rooms (storeys 3 and 4):** each is its own now, not one room in twelve colours. Look up: something of the god's hangs from the middle of the ceiling (Zeus a thundercloud and its bolts, Apollo the sun, Artemis the moon, Dionysus a pergola of grapes…). Each has its own things down two walls, a corner with two couches and a bowl burning in the god's colour, and a gold edge to its rug. Nothing should stand in a bed, a shrine or a trinket stand.
+- [ ] **New, the gods' doors:** in the corridors, every god's door has a frame in their colour, their sign over it, and their cloth run out across the floor.
+- [ ] **New, the garden and the Round Walk:** east of the Sacred Way, a round lawn with a fountain and twelve golden-apple trees, each with its god's stone. A paved walk with lamps goes round the whole house: garden to amphitheatre up the east side, Great Hall to windmills up the west, and across the back.
+
 ## Devices (never tested on real hardware, so worth a look)
 - [ ] **Phone:** touch and tilt, the one ICARUS menu button, two fingers to blow wind.
 - [ ] **New, phone sharpness:** letters are drawn on the phone's own pixels (3x on most phones), so everything should look crisper. If it gets choppy, it drops back to 2x by itself.
