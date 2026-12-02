@@ -189,6 +189,21 @@ Open it with `?world=greece` on the address (locally: `http://localhost:8131/?wo
 - [ ] **Left from the old country, say if they should go:** the rings to fly through, and gods who come to wait for you (in the open: no marble temple rises there).
 - [ ] **Gone there:** the old country's regulars, its areas to find and name, caves, monasteries on their rocks, villages, sky islands.
 
+## Calling things into being (1 December)
+
+Works in both worlds. Tested without sound in a hidden browser, by numbers and pictures, desktop and phone size; the server's own recipes were fetched for seven things and looked at. Nobody has played with it, and two real players have not been seen together (the network path was fed by hand).
+
+- [ ] **Ask for it.** Say or type what you want: "a fighter jet to help me", "make me a dragon", "I need a ship", or `/conjure anything`. It pours together beside you out of blocks written in your own name and colour.
+- [ ] **How fast.** A fighter jet, a helicopter, a ship and the animals the game already knew (dragon, horse, wolf, bear, deer, whale, dolphin, snake) come at once. Anything else is asked of the shape server: 5 to 10 seconds the first time on a device (I said 3 to 5), then at once.
+- [ ] **What it costs.** A share of your fire when made (a jet half of it, a dragon about a third, a wolf a fifth), and a trickle while it is kept. With too little fire it says how much is needed. When your fire runs low the newest one fades, one at a time.
+- [ ] **How many.** Three at once (two on a phone); a fourth sends the oldest away.
+- [ ] **Orders,** said or typed: FOLLOW ME · CARRY ME (or GET ON) · PUT ME DOWN · ATTACK · GUARD · STAY · GO AWAY. Name one to speak to it alone ("dragon, stay"). Free speech goes through the same server that understands other orders ("I don't need the dragon any more").
+- [ ] **Riding.** On something that flies you steer as always and it lends you its speed (the jet about 300 m/s) and spares your fire. On something that runs or rolls you go at its pace on foot (a tank 16 m/s). Things that float or swim cannot carry you yet.
+- [ ] **Fighting.** A jet shoots from a distance, a dragon burns from close, anything else runs or flies at it. Out in the open country there is nothing to fight yet (Talos is next); in the Underworld they go for the dead and the vultures. That was checked against a stand-in, not the real dead.
+- [ ] **Other players** see what you made, where it is, and whether you are riding it; it passes through them.
+- [ ] **Does a jet read as a jet?** Judge the shapes from the normal view behind the bird, on a phone too. They are toys made of blocks.
+- [ ] **Not done:** things that stay put (walls, bridges), calling weather yourself, things you hold, and each patron's own power. Conjured things cannot hurt other players anywhere yet, matches included.
+
 ## Devices (never tested on real hardware, so worth a look)
 - [ ] **Phone:** touch and tilt, the one ICARUS menu button, two fingers to blow wind.
 - [ ] **New, phone sharpness:** letters are drawn on the phone's own pixels (3x on most phones), so everything should look crisper. If it gets choppy, it drops back to 2x by itself.

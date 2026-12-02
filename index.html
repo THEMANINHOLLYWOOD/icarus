@@ -7558,7 +7558,7 @@ function updateHuman(dt) {
     mx = fwdX * iz + rX * ix; mz = fwdZ * iz + rZ * ix;
     ml = Math.hypot(mx, mz);
     if (ml > 1) { mx /= ml; mz /= ml; }  // analog stick keeps partial tilt as a slower walk
-    const speed = (boosting() ? 16 : 7) * (swimming ? lerp(0.5, 1.5, p.tailK || 0) : 1) * MOD.speed;   // (with the tail he is quicker in the sea than on his feet)
+    const speed = (boosting() ? 16 : 7) * (swimming ? lerp(0.5, 1.5, p.tailK || 0) : 1) * MOD.speed * conjPace();   // (with the tail he is quicker in the sea than on his feet)
     if (p.grounded) {
       const [sx, sz] = slopeAt(p.pos.x, p.pos.z, p.pos.y + 0.5), sl = Math.hypot(sx, sz);
       p.sliding = !swimming && sl > STEEP;
@@ -8722,7 +8722,7 @@ function netJoin() {
   ch.on('broadcast', { event: 'qshare' }, ({ payload: m }) => gotQshare(m));
   ch.on('broadcast', { event: 'mod' }, ({ payload: m }) => gotMod(m));
   ch.on('broadcast', { event: 'match' }, ({ payload: m }) => gotMatch(m));
-  ch.on('broadcast', { event: 'wind' }, ({ payload: m }) => gotWind(m)); ch.on('broadcast', { event: 'braz' }, ({ payload: m }) => gotBraz(m));
+  ch.on('broadcast', { event: 'wind' }, ({ payload: m }) => gotWind(m)); ch.on('broadcast', { event: 'cj' }, ({ payload: m }) => conjHeard(m)); ch.on('broadcast', { event: 'braz' }, ({ payload: m }) => gotBraz(m));
   ch.on('broadcast', { event: 'guide' }, ({ payload: m }) => gotGuide(m));
   ch.on('broadcast', { event: 'warp' }, ({ payload: m }) => gotWarp(m));
   ch.on('broadcast', { event: 'trail' }, ({ payload: m }) => gotTrail(m));
@@ -8783,6 +8783,7 @@ function gotState(m) {
   let x = plk ? PL_O + num(m.pp[0], -1e5, 1e5) : num(m.p[0], -1e6, 1e6), y = num((plk ? m.pp : m.p)[1], -2000, 20000), z = plk ? PL_O + num(m.pp[2], -1e5, 1e5) : num(m.p[2], -1e6, 1e6);
   if (plk && PL.on && PL.net === 'p:' + plk) { x = player.pos.x + plWrap(x - player.pos.x + PL_W / 2) - PL_W / 2; z = player.pos.z + plWrap(z - player.pos.z + PL_W / 2) - PL_W / 2; }   // (the copy of the square nearest him)
   const first = !P.s;
+  P.cj = Array.isArray(m.cj) ? m.cj.slice(0, 4) : null;   // (what they have called into being, and where each of them is: see conjPeers)
   P.s = { x, y, z, vx: num(mv[0], -400, 400), vy: num(mv[1], -400, 400), vz: num(mv[2], -400, 400), t: performance.now() };
   P.yawT = num(m.y, -10, 10); P.pitchT = num(m.pi, -3.2, 3.2); P.bankT = num(m.b, -3.2, 3.2); P.gm = m.gm === 1; P.sm = m.sm === 1; P.bk = typeof m.bk === 'number' && m.bk >= 0.5 && m.bk <= 3 ? m.bk : 0; P.fa = typeof m.fa === 'string' ? m.fa.slice(0, 10) : ''; P.rider = m.rd === 1; P.gf = Array.isArray(m.gf) && m.gf.length === 4 && typeof m.gf[0] === 'string' && Object.prototype.hasOwnProperty.call(PATRONS, m.gf[0]) ? { id: m.gf[0], x: num(m.gf[1], -1e6, 1e6), y: num(m.gf[2], -1e4, 1e5), z: num(m.gf[3], -1e6, 1e6), t: performance.now() } : null; P.ma = typeof m.ma === 'string' && m.ma.length < 12 ? m.ma : ''; if (Array.isArray(m.tp) && m.tp.length <= 180) { P.tpSeen = true; tronTake(P, m.ts | 0, m.tp); } P.menu = m.m === 1; if (typeof m.tk === 'string' && /^[a-z0-9]{2,10}:\d{1,7}$/.test(m.tk)) P.tk = m.tk;
   P.face = typeof m.fc === 'string' && /^\d{6}$/.test(m.fc) ? faceDecode(m.fc) : null;
@@ -8864,7 +8865,7 @@ function netSend(dt) {
   const v = p.form === 'phoenix' ? _v.copy(dir3).multiplyScalar(p.speed) : _v.copy(p.vel);
   const yaw = p.form === 'phoenix' ? p.yaw : human.group.rotation.y;
   const fc = FACE.on ? faceCode() : '';   // (his face, if the camera is reading it: a change of expression is worth telling, even standing still)
-  const L = NET.lastSent, inCz = COSMOS.on && !PL.on, moved = inCz || !L || L.f !== f || L.fc !== fc || Math.hypot(p.pos.x - L.x, p.pos.y - L.y, p.pos.z - L.z) > 0.6 || Math.abs(wrapAngle(yaw - L.yaw)) > 0.15;
+  const L = NET.lastSent, inCz = COSMOS.on && !PL.on, moved = inCz || !L || conjMoving() || L.f !== f || L.fc !== fc || Math.hypot(p.pos.x - L.x, p.pos.y - L.y, p.pos.z - L.z) > 0.6 || Math.abs(wrapAngle(yaw - L.yaw)) > 0.15;
   if (!moved && L && performance.now() - L.t < 4000) { NET.sendT = 0.25; return; }
   NET.sendT = 1 / rate;
   const r1 = q => Math.round(q * 10) / 10, r2 = q => Math.round(q * 100) / 100;
@@ -8877,7 +8878,7 @@ function netSend(dt) {
   NET.ch.send({ type: 'broadcast', event: 's', payload: { i: NET.id, n: heroName, p: [r1(P0.x), r1(P0.y), r1(P0.z)], v: E ? [0, 0, 0] : [r1(v.x), r1(v.y), r1(v.z)], ...pl, ...cz,
     ...(p.form === 'phoenix' ? (([a, b, c]) => ({ y: r2(a), pi: r2(b), b: r2(c) }))(flipNet(p)) : { y: r2(yaw), pi: r2(p.pitch || 0), b: r2(p.bank || 0) }), f, r: realm === 'under' ? 1 : 0, gm: GODM.on ? 1 : undefined, sm: SMALL.want < 1 ? 1 : undefined, bk: BIG.k && BIG.k < bigName(heroName) - 0.5 && !BIG.anim ? Math.round(BIG.k * 10) / 10 : undefined, fa: FAC.tag || undefined, rd: XR.on && XR.mode === 'rider' && p.form === 'phoenix' ? 1 : undefined, gf: GFLY.on ? [GFLY.g.id, Math.round(GFLY.B.pos.x), Math.round(GFLY.B.pos.y), Math.round(GFLY.B.pos.z)] : undefined, ma: MATCH.phase === 'live' && MATCH.me.alive ? MATCH.id : undefined, ts, tp, m: LIVE.on ? 1 : undefined, tk: LIVE.on && LIVE.tk ? LIVE.tk : undefined, g: p.grounded ? 1 : 0, w: r2(p.form === 'human' ? (a => a > 0.5 ? a : 0)((Math.abs(human.armL.rotation.z) + Math.abs(human.armR.rotation.z)) / 2) : p.wingF || 0), pt: PATRON.id || undefined, fc: fc || undefined,
     sk: XO.vis ? 'px' : undefined, pe: XO.vis && XO.pet || undefined, lk: XO.vis && XO.lk || undefined,   // (a visitor from BURNING STUDIO MUSIC: their style, their pet, their look)
-    vk: VK.pub || undefined } });   // (in every one: someone just arrived has it at once, before anyone else can claim this id)
+    cj: conjNet(), vk: VK.pub || undefined } });   // (in every one: someone just arrived has it at once, before anyone else can claim this id)
 }
 // ── what other people look like: a man, or a burning bird, with their name over them
 const peerCape = new THREE.MeshLambertMaterial({ color: 0x8a2418, emissive: 0x3a0a05, side: THREE.DoubleSide });
@@ -11066,7 +11067,7 @@ const CMD_HELP = [
   ['SEND', '/message NAME words · /note NAME (a voice note: enter sends it, esc throws it away) · /file NAME · /files (what has been brought to you) · /take · /refuse · /files off'],
   ['PEOPLE', '/players · /follow @NAME · /track @NAME · /untrack · /friend @NAME · /mute @NAME · /block @NAME · @NAME calls them'],
   ['SEE', '/map · /map3d · /camera · /snap · /record · /album · /film · /face · /wide'],
-  ['YOU', '/name NEW · /become ANIMAL · /god (god mode: after it you are spent until you land and rest) · /godword WORD (your own word for it) · /mortal · /bolt · /burn · /blow'],
+  ['YOU', '/name NEW · /become ANIMAL · /conjure ANYTHING (a jet, a dragon: it is made of your fire; then say FOLLOW · CARRY ME · ATTACK · GUARD · GO AWAY) · /god (god mode: after it you are spent until you land and rest) · /godword WORD (your own word for it) · /mortal · /bolt · /burn · /blow'],
   ['NAMING', '/name-place NEW NAME (a place you found: its name for everyone, for good; found with a faction, the ones of it flying vote first) · /place (who named this one) · /aye · /nay (on a name your faction is voting on)'],
   ['CRETE', '/crete (the opening once more, and back where you were after) · /tour (Hermes flies your first flight with you again: say skip, or esc twice, to end it) · /watch (go and see who is waking on Crete; while a fight is on, it watches the fight) · /circle (the bird goes round the island by itself and the lens stays on them; steer to take it back)'],
   ['RINGS', '/rings (a ring race for everyone flying: chains of rings come into the air, the most when the clock runs out wins) · /rings 4 (with four birds that fly themselves) · /race NAME (one against one) · look at someone flying: /duel or /race'],
@@ -13455,6 +13456,8 @@ function sendChat(raw) {
   if (text[0] !== '/' && dpOn()) { const R = dirParse(text.toLowerCase()); if (R && (R.rich || R.any || R.adj.length && (DIR.s || DIR.next))) { chatLine('', `→ CAMERA · ${text.toUpperCase()}`, 'sys'); dpHear(text, true); return; } }   // (with the camera his, a shot written down is for the camera)
   if (text[0] !== '/' && (GFLY.on || CZG.on || AEON.talk) && state === 'play') { statsWords(text, true); chatLine(heroName, text); airHear(text); return; }   // (with a god beside him, what he writes is for the god: nobody else reads it)
   statsWords(text, true);
+  { const cm = text.match(/^\/(?:conjure|summon|make|call)\s+(.+)$/i); if (cm) { chatLine('', `→ ${cm[1].toUpperCase()}`, 'sys'); conjAsk(cm[1]); return; } if (/^\/dismiss\b/i.test(text)) { conjOrder('leave'); return; } }   // (/conjure a dragon · /dismiss)
+  if (text[0] !== '/' && conjHear(text.toLowerCase(), text.trim().split(/\s+/).length, text)) { chatLine(heroName, text, 'me'); return; }   // (to what he has called up, or asking for something to be made: nobody else reads it)
   if (text[0] === '/' && !/^\/(become|be|turn into|shape|shift|transform into)\b/i.test(text) && text.slice(1).trim().split(/\s+/).length > 2) {   // (anything else after a slash is a request, in plain words: the keeper's agent does it for him; for anyone else, the gods)
     const ask = text.slice(1).trim(); if (flyAsk(ask, true)) return; if (MOD.admin) agentAsk(ask); else { chatLine(`${heroName} → THE GODS`, ask, 'dm me'); guideAsk(ask, { auto: true }); } return; }
   if (text[0] === '/') {   // a command, not a message: /become a whale, /be an owl, /wolf
@@ -21628,6 +21631,364 @@ function updateShift(dt) {
 }
 const _m4 = new THREE.Matrix4();
 
+// ───────────────────────── what he calls into being ─────────────────────────
+// He is a god in this. Say what is wanted ("a fighter jet to help me", "make me a dragon", "I need a ship"), or type it, and
+// it is made: out of blocks of his own letters, in his own colour, poured together beside him in a few seconds. It goes with
+// him and does as he says: FOLLOW · CARRY ME · PUT ME DOWN · ATTACK · GUARD · STAY · GO AWAY. A thing is a recipe of simple
+// solids (the shape server writes one for anything it is asked; a few are kept here, so they come at once and without it),
+// with what the thing is like: alive or made, how it gets about, how fast, how tough, what it can do. It is made of his
+// fire: making it takes a share, keeping it a trickle, and when his fire runs low the newest of them fades. Others see what
+// he has made: the recipe goes out once as it is made (cj), and after that where it is rides along in his own word of where
+// he is. Out of a fight it passes through other players. What there is to fight is whatever FOES says there is.
+const CJ_ROLES = [...SH_ROLES, 'engine', 'rotor', 'wheel', 'gun', 'sail', 'blade', 'shield', 'seat'];   // (12 engine, 13 rotor, 14 wheel, 15 gun, 16 sail, 17 blade, 18 shield, 19 seat)
+const CJ_FORMS = ['ell', 'box', 'cyl', 'cone', 'wedge'], CJ_MOVES = ['fly', 'hover', 'walk', 'roll', 'swim', 'float'], CJ_CAN = ['ram', 'shoot', 'burn', 'grab', 'shield', 'carry'];
+const CJ_CAP = TOUCH ? 1100 : 2600, CJ_MINE = TOUCH ? 2 : 3, CJ_N = TOUCH ? 230 : 330, CJ_THEIRS = TOUCH ? 140 : 210, CJ_RIDER = 9, CJ_GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#@%&$*+=?!/\\|<>{}[]()^~:;';
+const CONJ = { list: [], mesh: null, busy: false, seq: 0, mount: null, coolT: 0, defs: new Map(), askT: new Map(), shots: [], told: false, dirty: true };
+const FOES = [];   // (each: a function giving what there is to fight just now, as { x, y, z, r, live(), hurt(n) }; the monsters add themselves here)
+FOES.push(() => UD.list.filter(u => u.rise >= 0.3 && u.hp > 0).map(u => ({ x: u.x, y: u.gy + 1.1, z: u.z, r: 1.2, live: () => UD.list.includes(u) && u.hp > 0, hurt: n => { u.hp -= n; if (u.hp <= 0) udKill(u, true); } })));
+FOES.push(() => VULT.list.map(v => ({ x: v.x, y: v.y, z: v.z, r: 2.4, live: () => VULT.list.includes(v), hurt: () => vultKill(v, 'fire') })));
+const cjN = (v, lo, hi, d = 0) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+const cjName = d => d.name.toUpperCase();
+const conjCost = d => Math.round(clamp(0.05 + 0.011 * Math.pow(d.length, 0.8) + d.speed / 1400 + d.tough * 0.012 + d.can.length * 0.035, 0.08, 0.55) * 100) / 100;   // (as api/shape.js reckons it)
+// what the server does to the model's answer, done again here to anything that did not come from it (another player's recipe, one kept from before)
+function conjClean(o, name) {
+  const parts = (Array.isArray(o?.parts) ? o.parts : []).slice(0, 32).map(p => ({ form: CJ_FORMS.includes(p?.form) ? p.form : 'ell', role: CJ_ROLES.includes(p?.role) ? p.role : 'other', c: [0, 1, 2].map(i => cjN(p?.c?.[i], -80, 80)), s: [0, 1, 2].map(i => cjN(p?.s?.[i], 0.01, 40, 0.1)), pitch: cjN(p?.pitch, -3.2, 3.2), yaw: cjN(p?.yaw, -3.2, 3.2) }));
+  if (parts.length < 3) return null;
+  const can = [...new Set((Array.isArray(o.can) ? o.can : []).filter(c => CJ_CAN.includes(c)))].slice(0, 2), seats = Math.round(cjN(o.seats, 0, 4));
+  if (seats > 0 && !can.includes('carry')) { if (can.length > 1) can.pop(); can.push('carry'); }
+  const d = { name: String(name || o.name || 'thing').toLowerCase().replace(/[^a-z0-9 \-']/g, '').replace(/\s+/g, ' ').trim().slice(0, 48) || 'thing', make: 1, alive: !!o.alive, moves: CJ_MOVES.includes(o.moves) ? o.moves : 'hover',
+    length: cjN(o.length, 0.3, 60, 4), speed: cjN(o.speed, 3, 400, 30), tough: Math.round(cjN(o.tough, 1, 10, 3)), seats: can.includes('carry') ? Math.max(1, seats) : 0, can, color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#c8c0b0', parts };
+  d.parts = parts.filter(p => Math.hypot(p.c[0], p.c[1], p.c[2]) <= d.length * 0.8 + 2 && Math.max(p.s[0], p.s[1], p.s[2]) <= d.length * 0.75 + 0.5); if (d.parts.length < 3) return null;
+  d.cost = conjCost(d); return d;
+}
+// stood on its feet or its wheels; or, for anything else, centred on its body
+function conjSettle(d) {
+  const ps = d.parts, low = p => p.c[1] - (Math.abs(p.pitch) > 0.6 ? Math.max(p.s[1], p.s[2]) : p.s[1]); let dy = 0, dz = 0;
+  if (d.moves === 'walk' || d.moves === 'roll') dy = -Math.min(...ps.map(low)); else { const b = ps.find(p => p.role === 'body') || ps[0]; dy = -b.c[1]; dz = -b.c[2]; }
+  return { ...d, parts: ps.map(p => ({ ...p, c: [p.c[0], p.c[1] + dy, p.c[2] + dz] })) };
+}
+// the ones kept here: asked for most, and they come at once
+const P5 = (form, role, c, s, pitch = 0, yaw = 0) => ({ form, role, c, s, pitch, yaw });
+const CJ_KIT = {
+  'fighter jet': { alive: false, moves: 'fly', length: 19, speed: 300, tough: 4, seats: 1, can: ['shoot', 'carry'], color: '#8a94a6', parts: [
+    P5('cyl', 'body', [0, 0, 0], [0.85, 0.8, 7.2]), P5('cone', 'head', [0, 0, -9], [0.8, 0.72, 1.8]), P5('ell', 'seat', [0, 0.78, -4], [0.5, 0.48, 1.7]),
+    P5('wedge', 'wingL', [-3.7, -0.1, 1.4], [3.3, 0.12, 2.3]), P5('wedge', 'wingR', [3.7, -0.1, 1.4], [3.3, 0.12, 2.3]), P5('wedge', 'fin', [-2, 0, 6.7], [1.5, 0.1, 1]), P5('wedge', 'fin', [2, 0, 6.7], [1.5, 0.1, 1]),
+    P5('box', 'fin', [-0.75, 1.35, 6.1], [0.08, 1.15, 1.1], -0.25), P5('box', 'fin', [0.75, 1.35, 6.1], [0.08, 1.15, 1.1], -0.25), P5('cyl', 'engine', [-0.55, -0.05, 7.6], [0.52, 0.52, 0.9]), P5('cyl', 'engine', [0.55, -0.05, 7.6], [0.52, 0.52, 0.9]),
+    P5('box', 'body', [-1, -0.25, -1.2], [0.4, 0.45, 1.6]), P5('box', 'body', [1, -0.25, -1.2], [0.4, 0.45, 1.6]), P5('cyl', 'gun', [-4.6, -0.3, 1.2], [0.14, 0.14, 1.5]), P5('cyl', 'gun', [4.6, -0.3, 1.2], [0.14, 0.14, 1.5])] },
+  helicopter: { alive: false, moves: 'hover', length: 13, speed: 75, tough: 4, seats: 2, can: ['shoot', 'carry'], color: '#6f7a5a', parts: [
+    P5('ell', 'body', [0, 0, -0.6], [1.15, 1.2, 2.7]), P5('ell', 'seat', [0, 0.25, -2.2], [0.9, 0.85, 1.2]), P5('cyl', 'tail', [0, 0.35, 4.3], [0.26, 0.26, 2.7]), P5('box', 'fin', [0, 1, 6.7], [0.07, 0.9, 0.55], -0.3),
+    P5('cyl', 'body', [0, 1.35, -0.4], [0.2, 0.2, 0.3], 1.5708), P5('box', 'rotor', [0, 1.7, -0.4], [5.6, 0.05, 0.3]), P5('box', 'rotor', [0, 1.7, -0.4], [0.3, 0.05, 5.6]), P5('box', 'rotor', [0.32, 1, 6.8], [0.04, 0.95, 0.14]),
+    P5('cyl', 'other', [-0.95, -1.4, -0.5], [0.07, 0.07, 2.1]), P5('cyl', 'other', [0.95, -1.4, -0.5], [0.07, 0.07, 2.1]), P5('cyl', 'gun', [0, -0.9, -2.6], [0.12, 0.12, 0.9]), P5('box', 'wingL', [-1.5, -0.2, 0.2], [0.6, 0.06, 0.5]), P5('box', 'wingR', [1.5, -0.2, 0.2], [0.6, 0.06, 0.5])] },
+  ship: { alive: false, moves: 'float', length: 26, speed: 12, tough: 6, seats: 4, can: ['ram', 'carry'], color: '#8a5a2b', parts: [
+    P5('ell', 'body', [0, 0.2, 0], [2.3, 1.3, 11.5]), P5('box', 'body', [0, 1.05, 0.5], [1.9, 0.12, 9]), P5('cone', 'blade', [0, -0.3, -12.3], [0.55, 0.45, 1.7]), P5('ell', 'tail', [0, 2.4, 11.2], [0.5, 1.9, 0.9], 0.5),
+    P5('cyl', 'other', [0, 5.6, -0.5], [0.2, 0.2, 4.8], 1.5708), P5('box', 'sail', [0, 6.6, -0.75], [4.6, 3, 0.07]), P5('cyl', 'other', [0, 9.7, -0.6], [0.1, 0.1, 4.7], 0, 1.5708), P5('box', 'seat', [0, 1.5, 6.5], [1, 0.3, 1.2]),
+    P5('box', 'fin', [-3.2, 0.2, -3], [1.6, 0.05, 0.14]), P5('box', 'fin', [3.2, 0.2, -3], [1.6, 0.05, 0.14]), P5('box', 'fin', [-3.2, 0.2, 0.5], [1.6, 0.05, 0.14]), P5('box', 'fin', [3.2, 0.2, 0.5], [1.6, 0.05, 0.14]), P5('box', 'fin', [-3.2, 0.2, 4], [1.6, 0.05, 0.14]), P5('box', 'fin', [3.2, 0.2, 4], [1.6, 0.05, 0.14])] },
+};
+const CJ_ALIAS = { jet: 'fighter jet', fighter: 'fighter jet', plane: 'fighter jet', 'jet fighter': 'fighter jet', airplane: 'fighter jet', aeroplane: 'fighter jet', warplane: 'fighter jet', 'f16': 'fighter jet', 'f-16': 'fighter jet', chopper: 'helicopter', boat: 'ship', galley: 'ship', trireme: 'ship', warship: 'ship' };
+const CJ_BEAST = { dragon: ['fly', 70, 8, ['burn', 'carry']], horse: ['walk', 18, 3, ['carry', 'ram']], wolf: ['walk', 16, 3, ['ram']], bear: ['walk', 12, 6, ['ram']], deer: ['walk', 20, 2, ['carry']], whale: ['swim', 12, 9, ['carry', 'ram']], dolphin: ['swim', 16, 2, ['carry']], snake: ['walk', 6, 2, ['grab']] };
+function conjKit(w) {
+  const k = CJ_KIT[w] || CJ_KIT[CJ_ALIAS[w]]; if (k) return conjClean(k, w);
+  const base = SHAPES[w] ? w : SH_ALIAS[w]?.[0], B = CJ_BEAST[base], b = B && builtinShape(w); if (!b || !b.parts.length) return null;
+  return conjClean({ alive: true, moves: B[0], length: b.length, speed: B[1], tough: B[2], seats: B[3].includes('carry') ? 1 : 0, can: B[3], color: b.color, parts: b.parts.map(p => ({ ...p, form: 'ell' })) }, w);
+}
+// the blocks: as his own shapes are made of (see SH.mesh), with every letter and figure on the sheet, so a thing can be written in his name
+function conjMesh() {
+  if (CONJ.mesh) return CONJ.mesh;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const x = cv.getContext('2d');
+  x.fillStyle = '#8f96a2'; x.fillRect(0, 0, 512, 512); x.font = 'bold 46px Menlo, Consolas, monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.strokeStyle = 'rgba(255,255,255,0.16)'; x.lineWidth = 3;
+  for (let i = 0; i < 64; i++) { const cx = (i % 8) * 64, cy = Math.floor(i / 8) * 64; x.strokeRect(cx + 2, cy + 2, 60, 60); x.fillStyle = '#ffffff'; x.fillText(CJ_GLYPHS[i] || '#', cx + 32, cy + 35); }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const geo = new THREE.BoxGeometry(1, 1, 1); geo.setAttribute('aGlyph', new THREE.InstancedBufferAttribute(new Float32Array(CJ_CAP), 1).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('aWho', new THREE.InstancedBufferAttribute(new Float32Array(CJ_CAP), 1).setUsage(THREE.DynamicDrawUsage));
+  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+  mat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlyph, aWho; varying float vWho;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvWho = aWho;\n#ifdef USE_MAP\nvMapUv = (uv + vec2(mod(aGlyph, 8.0), 7.0 - floor(aGlyph / 8.0))) / 8.0;\n#endif');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWho;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (vWho > 0.0) gl_FragColor.a = vWho;'); };   // (whose it is: the letters it is drawn in are that player's name, as his own body's are: see heroMask)
+  mat.customProgramCacheKey = () => 'conjured-blocks';
+  const m = CONJ.mesh = new THREE.InstancedMesh(geo, mat, CJ_CAP); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.visible = false;
+  for (let i = 0; i < CJ_CAP; i++) m.setColorAt(i, WHITE_C);
+  scene.add(m); return m;
+}
+// a cloud of points over the surfaces of a thing's parts, each knowing what part it is on and what that part turns about
+function conjCloud(T) {
+  const def = T.def, parts = def.parts, N = T.N, area = parts.map(p => p.s[0] * p.s[1] + p.s[1] * p.s[2] + p.s[0] * p.s[2]), tot = area.reduce((a, b) => a + b, 0) || 1;
+  const r = mulberry32([...def.name].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261)); let k = 0;
+  for (let pi = 0; pi < parts.length && k < N; pi++) {
+    const p = parts[pi], n = pi === parts.length - 1 ? N - k : Math.max(2, Math.round(N * area[pi] / tot)), ro = Math.max(0, CJ_ROLES.indexOf(p.role));
+    const cp = Math.cos(p.pitch || 0), sp = Math.sin(p.pitch || 0), cy = Math.cos(p.yaw || 0), sy = Math.sin(p.yaw || 0), side = p.c[0] < 0 ? -1 : 1, sx = p.s[0], sY = p.s[1], sz = p.s[2];
+    const ax = ro === 14 ? 0 : sx <= sY && sx <= sz ? 0 : sY <= sz ? 1 : 2;   // (what it turns about: a wheel its axle; a rotor its thinnest way)
+    for (let j = 0; j < n && k < N; j++, k++) {
+      let x, y, z; const a = r() * 6.2832, u = r() * 2 - 1, v = r() * 2 - 1;
+      if (p.form === 'box') { const f = r() * (sx * sY + sY * sz + sx * sz), e = r() < 0.5 ? -1 : 1; if (f < sx * sY) { x = u * sx; y = v * sY; z = e * sz; } else if (f < sx * sY + sY * sz) { x = e * sx; y = u * sY; z = v * sz; } else { x = u * sx; y = e * sY; z = v * sz; } }
+      else if (p.form === 'cyl') { if (r() < 0.82) { x = Math.cos(a) * sx; y = Math.sin(a) * sY; z = u * sz; } else { const q = Math.sqrt(r()); x = Math.cos(a) * sx * q; y = Math.sin(a) * sY * q; z = (v < 0 ? -1 : 1) * sz; } }
+      else if (p.form === 'cone') { const q = Math.sqrt(r()); x = Math.cos(a) * sx * q; y = Math.sin(a) * sY * q; z = (q * 2 - 1) * sz; }
+      else if (p.form === 'wedge') { const w = (side * u + 1) / 2, ch = 1 - 0.68 * w; x = u * sx; y = (r() < 0.5 ? -1 : 1) * sY; z = v * sz * ch + sz * 0.45 * w; }   // (narrowing to the tip, and swept back)
+      else { let dx, dy, dz, l; do { dx = r() * 2 - 1; dy = r() * 2 - 1; dz = r() * 2 - 1; l = dx * dx + dy * dy + dz * dz; } while (l > 1 || l < 0.01); l = Math.sqrt(l); x = dx / l * sx; y = dy / l * sY; z = dz / l * sz; }
+      const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
+      T.tgt[k * 3] = p.c[0] + x1; T.tgt[k * 3 + 1] = p.c[1] + y * cp - z1 * sp; T.tgt[k * 3 + 2] = p.c[2] + y * sp + z1 * cp;
+      T.role[k] = ro; T.ax[k] = ax; T.seed[k] = r();
+      if (ro === 3 || ro === 4) T.piv.set([p.c[0] - side * sx, p.c[1], p.c[2]], k * 3);
+      else if (ro >= 5 && ro <= 8) T.piv.set([p.c[0], p.c[1] + (Math.abs(p.pitch) > 0.6 ? Math.max(sY, sz) : sY), p.c[2]], k * 3);
+      else if (ro === 9) T.piv.set([p.c[0], p.c[1], p.c[2] - Math.abs(sz)], k * 3);
+      else T.piv.set([p.c[0], p.c[1], p.c[2]], k * 3);
+    }
+  }
+  T.N = k;
+  const seat = parts.find(p => p.role === 'seat'), body = parts.find(p => p.role === 'body') || parts[0];
+  T.keel = (Math.abs(body.pitch) > 0.6 ? body.s[2] : body.s[1]) * T.S;
+  T.seat = seat ? [seat.c[0], seat.c[1] + seat.s[1] * 0.6, seat.c[2]] : [body.c[0], body.c[1] + (Math.abs(body.pitch) > 0.6 ? body.s[2] : body.s[1]), body.c[2]];
+}
+// which way he is facing, on the ground or in the air
+const _cjf = [0, -1];
+function conjFwd() { const p = player; if (p.form === 'phoenix') { const l = Math.hypot(dir3.x, dir3.z) || 1; _cjf[0] = dir3.x / l; _cjf[1] = dir3.z / l; } else { const a = human.group.rotation.y; _cjf[0] = -Math.sin(a); _cjf[1] = -Math.cos(a); } return _cjf; }
+// beside him: where a thing is set down when it is made, and when it has fallen too far behind
+function conjBeside(T, slot) {
+  const p = player, f = conjFwd(), sd = slot % 2 ? -1 : 1, rank = 1 + (slot >> 1), L = T.def.length * T.S, R = ((T.air ? 10 : 2.6) + L * 0.5) * rank;
+  T.pos.set(p.pos.x - f[1] * sd * R - f[0] * rank * (T.air ? 6 : 1), p.pos.y + (T.air ? 3 : 0), p.pos.z + f[0] * sd * R - f[1] * rank * (T.air ? 6 : 1));
+  if (!T.air) T.pos.y = Math.max(terrainAt(T.pos.x, T.pos.z), WATER - L * 0.1);
+  T.yaw = Math.atan2(-f[0], -f[1]); T.vel.set(0, 0, 0); T.t = 0;
+  // the blocks come out of him: all from where he is, in the thing's own frame
+  const c = Math.cos(-T.yaw), s = Math.sin(-T.yaw), dx = p.pos.x - T.pos.x, dy = p.pos.y + 1 - T.pos.y, dz = p.pos.z - T.pos.z, lx = (dx * c + dz * s) / T.S, lz = (-dx * s + dz * c) / T.S;
+  for (let i = 0; i < T.N; i++) { T.from[i * 3] = lx + rnd(0.6); T.from[i * 3 + 1] = dy / T.S + rnd(0.6); T.from[i * 3 + 2] = lz + rnd(0.6); }
+}
+function conjSpawn(def, o = {}) {
+  const mine = !o.owner, N = mine ? CJ_N : CJ_THEIRS, air = def.moves === 'fly' || def.moves === 'hover', L = def.length, S = clamp(L, air ? 5 : 1, 60) / L;
+  const T = { id: o.id || ++CONJ.seq, owner: o.owner || '', key: '', mine, def, N, tgt: new Float32Array(N * 3), piv: new Float32Array(N * 3), from: new Float32Array(N * 3), role: new Uint8Array(N), ax: new Uint8Array(N), seed: new Float32Array(N),
+    col: new THREE.Color(o.col || PATRONS[PATRON.id]?.[0] || '#ffb060'), nm: String(o.name || heroName).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'ICARUS', seat: [0, 0, 0],
+    pos: new THREE.Vector3(), vel: new THREE.Vector3(), to: new THREE.Vector3(), yaw: 0, yawTo: 0, pitch: 0, bank: 0, t: 0, out: 0, ph: 0, walk: 0, spin: 0, mode: 'follow', was: 'follow', watch: false, goal: null, foe: null, hitT: 0, born: time, seen: time, rider: 0, air, S, size: 0.2, off: -1 };
+  conjCloud(T); T.size = clamp(L * S * 0.052 * Math.sqrt(330 / T.N), 0.07, 2.4);
+  if (mine) conjBeside(T, CONJ.list.filter(x => x.mine && x.mode !== 'leave').length);
+  conjMesh(); CONJ.list.push(T); CONJ.dirty = true; return T;
+}
+function conjLeave(T) { if (!T || T.mode === 'leave') return; if (CONJ.mount === T) conjDown(true); T.mode = 'leave'; T.out = Math.max(T.out, 0.001); if (T.mine) NET.lastSent = null; }
+function conjDown(quiet) { const T = CONJ.mount; if (!T) return; CONJ.mount = null; if (T.mode !== 'leave') T.mode = 'follow'; if (!quiet) toast(`DOWN FROM THE ${cjName(T.def)}`); }
+function conjMount(T) {
+  const p = player; if (!T.def.can.includes('carry')) { toast(`THE ${cjName(T.def)} CANNOT CARRY YOU`); return; }
+  if (T.def.moves === 'swim' || T.def.moves === 'float') { toast(`THE ${cjName(T.def)} CANNOT CARRY YOU YET · IT GOES BESIDE YOU`); return; }
+  if (p.cine || p.sub || SH.def) return;
+  if (T.air && p.form !== 'phoenix') toBird(); else if (!T.air && p.form !== 'human') { toast(`COME DOWN FIRST · THE ${cjName(T.def)} GOES ON THE GROUND`); return; }
+  CONJ.mount = T; T.mode = 'carry'; T.foe = null; toast(`ON THE ${cjName(T.def)} · YOU STEER · SAY: PUT ME DOWN`);
+}
+const conjPace = () => { const T = CONJ.mount; return T && !T.air ? clamp(T.def.speed / 7, 1, 4) : 1; };   // (on the back of something that runs, he goes at its pace)
+// say what is wanted, and it is made
+async function conjAsk(raw) {
+  const p = player;
+  const w = String(raw || '').toLowerCase().replace(/[^a-z0-9 \-']/g, ' ').replace(/\b(please|right now|now|for me|to (help|carry|fight for|fight with|protect|guard|follow|join|save) (me|us)\b.*|to help\b.*)/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(a|an|the|some|my|one|another)\s+/, '').slice(0, 48).trim();
+  if (!w || state !== 'play' || p.cine || CONJ.busy || CONJ.coolT > 0) return false;
+  if (COSMOS.on || PL.on) { toast('NOT OUT HERE · YOUR FIRE MAKES THINGS ONLY UNDER A SKY'); return true; }
+  let def = conjKit(w);
+  if (!def) try { const c = JSON.parse(localStorage.getItem('icarus.make:' + w) || 'null'); if (c) def = conjClean(c, w); } catch {}
+  if (!def) {
+    CONJ.busy = true; toast(`CALLING UP ${w.toUpperCase()}…`);
+    try { const r = await fetch('/api/shape', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: w, make: 1 }) }), j = r.ok ? await r.json() : null; def = j && conjClean(j, w); if (def) try { localStorage.setItem('icarus.make:' + w, JSON.stringify(def)); } catch {} } catch {}
+    CONJ.busy = false;
+    if (!def) { toast('YOUR FIRE CANNOT FIND THE SHAPE OF THAT · TRY OTHER WORDS'); return true; }
+    if (state !== 'play' || p.cine) return true;
+  }
+  if (p.flame - def.cost < 0.12) { toast(`NOT ENOUGH FIRE · ${cjName(def)} TAKES ${Math.round(def.cost * 100)}% · YOU HAVE ${Math.round(p.flame * 100)}%`); return true; }
+  const mine = CONJ.list.filter(T => T.mine && T.mode !== 'leave'); if (mine.length >= CJ_MINE) conjLeave(mine[0]);   // (the oldest makes room)
+  p.flame -= def.cost; CONJ.coolT = 1.4;
+  const T = conjSpawn(conjSettle(def));
+  flash = Math.max(flash, 0.16); audio.sfx.whoosh?.(true); netFx('rebirth');
+  for (let i = 0; i < 50; i++) emit(p.pos.x + rnd(1.5), p.pos.y + Math.random() * 2, p.pos.z + rnd(1.5), rnd(7), Math.random() * 7, rnd(7), 0.5 + Math.random() * 0.5, [T.col.r * 2, T.col.g * 2, T.col.b * 2], 2, 1.2);
+  toast(CONJ.told ? `${cjName(def)} · ${Math.round(def.cost * 100)}% OF YOUR FIRE` : `${cjName(def)} · ${Math.round(def.cost * 100)}% OF YOUR FIRE · SAY: FOLLOW · CARRY ME · ATTACK · GUARD · GO AWAY`); CONJ.told = true;
+  witness(`called up ${/^[aeiou]/.test(def.name) ? 'an' : 'a'} ${def.name}`); conjTell(T);
+  return true;
+}
+// an order to what he has called up; `who`: the ones named, or all of them
+function conjOrder(v, who) {
+  who = (who || CONJ.list).filter(T => T.mine && T.mode !== 'leave');
+  if (!who.length) { toast('YOU HAVE CALLED NOTHING UP · SAY WHAT YOU WANT: "A DRAGON TO HELP ME"'); return; }
+  const nm = who.length === 1 ? `THE ${cjName(who[0].def)}` : 'ALL OF THEM', free = who.filter(T => T !== CONJ.mount);
+  if (v === 'leave') { who.forEach(conjLeave); toast(`${nm} · GONE BACK INTO YOUR FIRE`); return; }
+  if (v === 'down') { if (CONJ.mount) conjDown(); return; }
+  if (v === 'carry') { const T = who.find(T => T.def.can.includes('carry') && T.def.moves !== 'swim' && T.def.moves !== 'float') || who[0]; conjMount(T); return; }
+  if (v === 'attack') { if (!conjFoe(who[0], 900)) { toast('NOTHING HERE TO FIGHT'); return; } free.forEach(T => { if (T.mode !== 'attack') T.was = T.mode; T.mode = 'attack'; T.foe = null; }); toast(`${nm} · ATTACK`); return; }
+  if (v === 'guard') { free.forEach(T => { T.mode = 'follow'; T.watch = true; }); toast(`${nm} · GUARDING YOU`); return; }
+  if (v === 'stay') { free.forEach(T => { T.mode = 'stay'; T.goal = T.pos.clone(); }); toast(`${nm} · STAYING`); return; }
+  if (v === 'go') { const g = gazePoint(); free.forEach(T => { T.mode = 'go'; T.goal = new THREE.Vector3(g.x, g.y + (T.air ? 14 : 0), g.z); }); toast(`${nm} · GOING THERE`); return; }
+  if (v === 'follow') { free.forEach(T => { T.mode = 'follow'; T.watch = false; }); toast(`${nm} · WITH YOU`); }
+}
+// what he says or writes: is it for them, or is it asking for something to be made? (true: it was, and nobody else need hear it)
+const CJ_ASK = /^(?:please\s+)?(?:conjure|summon|create|make(?:\s+me)?|build(?:\s+me)?|give\s+me|i\s+(?:need|want)|bring(?:\s+me)?|call\s+(?:up|forth|down)|send(?:\s+me)?|let\s+there\s+be)\s+(?:up\s+)?(?:an?|the|some|my|one)?\s*([a-z0-9][a-z0-9 \-']{1,47})$/;
+const CJ_ASK2 = /^(?:an?|some|one)\s+([a-z0-9][a-z0-9 \-']{1,40}?)\s+to\s+(?:help|carry|fight\s+(?:for|with)|protect|guard|follow|join|save)\s+(?:me|us)\b/;
+const CJ_NOT = /^(map|help|home|night|day|morning|menu|photo|picture|film|chat|camera|wind|friend|name|mark|man|human|bird|phoenix|myself|me|it|him|her|them|us|you|that|this|there|here|again|back|up|down|out|more|less|fire|light|time|minute|moment|second|break|hand|look|word|way|bolt|ring|torch)\b/;
+function conjHear(low, words, text) {
+  if (state !== 'play') return false;
+  low = low.replace(/[.!?,]+$/g, '').replace(/\s+/g, ' ').trim();
+  const mine = CONJ.list.filter(T => T.mine && T.mode !== 'leave');
+  if (mine.length && words <= 9) {
+    const named = mine.filter(T => T.def.name.split(' ').some(w => w.length > 2 && low.includes(w))), who = named.length ? named : mine;
+    const v = /\b(go away|be ?gone|dismiss(ed)?|vanish|disappear|that'?s enough|unmake|send (it|them|him|her) away)\b/.test(low) || named.length && /\bleave\b/.test(low) ? 'leave'
+      : /\b(put|set|let) me (down|off)\b|\bget off\b|\bdismount\b|\bdrop me\b/.test(low) ? 'down'
+      : /\b(carry|lift) me\b(?! (to|there|home|back)\b)|\blet me (ride|on|in)\b|\bpick me up\b|\bi(?:'ll| will)? ride\b|\bget on\b|\bclimb (on|in|aboard)\b|\bmount( up)?$/.test(low) ? 'carry'
+      : /\b(attack|kill|destroy|shoot|fire at|burn (it|them|him|that)|get (it|him|them|that)|charge|strike)\b/.test(low) || named.length && /\bfight\b/.test(low) ? 'attack'
+      : /\b(guard|protect|defend|watch over)\b/.test(low) ? 'guard'
+      : named.length && /\bgo (there|over there|to that|to where)\b/.test(low) || /\bsend (it|them|him|her) there\b|^scout( ahead)?$/.test(low) ? 'go'
+      : /^(stay|wait|stay (here|there|put)|wait (here|there)|hold)$/.test(low) || named.length && /\b(stay|wait|hold)\b/.test(low) ? 'stay'
+      : named.length && /\b(follow|come|with me|to me|heel|return)\b/.test(low) || /^(follow me|come back|come here|come with me|to me|heel|with me)$/.test(low) ? 'follow' : '';
+    if (v) { conjOrder(v, who); return true; }
+  }
+  const m = low.match(CJ_ASK2) || low.match(CJ_ASK);
+  if (m && !CJ_NOT.test(m[1])) { conjAsk(m[1]); return true; }
+  return false;
+}
+// the nearest thing there is to fight, within reach of it (or of him)
+function conjFoe(T, reach = 600) {
+  let best = null, bd = reach * reach; const P = player.pos;
+  for (const f of FOES) for (const F of f()) { const d = Math.min((F.x - T.pos.x) ** 2 + (F.z - T.pos.z) ** 2, (F.x - P.x) ** 2 + (F.z - P.z) ** 2); if (d < bd) { bd = d; best = F; } }
+  return best;
+}
+// what it does to it, by what it can do: shots from a distance, fire from close, or itself, thrown at it
+function conjStrike(T, F, dt) {
+  const def = T.def, d = Math.hypot(F.x - T.pos.x, T.air ? F.y - T.pos.y : 0, F.z - T.pos.z), L = def.length * T.S; T.hitT -= dt;
+  if (def.can.includes('shoot') && d < 240) { if (T.hitT <= 0 && d > 6) { T.hitT = 0.9; CONJ.shots.push({ x: T.pos.x, y: T.pos.y, z: T.pos.z, F, t: 0, c: [T.col.r * 2.4, T.col.g * 2.4, T.col.b * 2.4] }); } }
+  else if (def.can.includes('burn') && d < 18 + L * 0.5) { const k = 1 / Math.max(1, d);
+    for (let i = 0; i < 3; i++) emit(T.pos.x + rnd(0.6), T.pos.y + rnd(0.6), T.pos.z + rnd(0.6), (F.x - T.pos.x) * k * 26 + rnd(4), (F.y - T.pos.y) * k * 26 + rnd(3), (F.z - T.pos.z) * k * 26 + rnd(4), 0.5 + Math.random() * 0.3, pick(EMBER), 1, 1.6);
+    if (T.hitT <= 0) { T.hitT = 0.5; for (const f of FOES) for (const G of f()) if ((G.x - F.x) ** 2 + (G.z - F.z) ** 2 < 144) G.hurt(1); } }
+  else if (d < L * 0.5 + F.r + 1.6 && T.hitT <= 0) { T.hitT = 0.8; F.hurt(def.tough >= 6 ? 3 : 2); burst(F.x, F.y, F.z, 30, 9, 0.6); audio.sfx.thud?.(); }
+}
+function conjShots(dt) {
+  const S = CONJ.shots;
+  for (let i = S.length - 1; i >= 0; i--) { const s = S[i], F = s.F; s.t += dt; const dx = F.x - s.x, dy = F.y - s.y, dz = F.z - s.z, d = Math.hypot(dx, dy, dz) || 1, st = 170 * dt;
+    if (d < st + F.r + 1 || s.t > 2.6 || !F.live()) { if (F.live() && s.t <= 2.6) F.hurt(2); burst(F.x, F.y, F.z, 24, 10, 0.5); S.splice(i, 1); continue; }
+    s.x += dx / d * st; s.y += dy / d * st; s.z += dz / d * st;
+    for (let k = 0; k < 3; k++) emit(s.x + rnd(0.3), s.y + rnd(0.3), s.z + rnd(0.3), rnd(1.5), rnd(1.5), rnd(1.5), 0.32, s.c, 0, 1.4); }
+}
+// one of his own, for a frame: where it wants to be, and getting there the way such a thing gets about
+function conjMind(T, dt, slot) {
+  const p = player, P = p.pos, def = T.def, f = conjFwd(), fx = f[0], fz = f[1], L = def.length * T.S;
+  const pv = p.form === 'phoenix' ? _sa.copy(dir3).multiplyScalar(p.speed) : _sa.copy(p.vel), psp = pv.length();
+  let gx, gy, gz, with_ = false;
+  if (T.mode === 'follow' && T.watch) { const F = conjFoe(T, 90); if (F) { T.was = 'follow'; T.foe = F; T.mode = 'attack'; } }
+  if (T.mode === 'attack') { const F = T.foe && T.foe.live() ? T.foe : (T.foe = conjFoe(T, 900)); if (!F) T.mode = T.was === 'attack' ? 'follow' : T.was; else { const far = def.can.includes('shoot') ? 60 : 0, dx = T.pos.x - F.x, dz = T.pos.z - F.z, dl = Math.hypot(dx, dz) || 1; gx = F.x + dx / dl * far; gz = F.z + dz / dl * far; gy = F.y + (T.air ? 3 + far * 0.2 : 0); conjStrike(T, F, dt); } }
+  if (T.mode === 'stay' || T.mode === 'go') { const g = T.goal || T.pos; gx = g.x; gy = g.y; gz = g.z; if (T.mode === 'go' && Math.hypot(gx - T.pos.x, gz - T.pos.z) < L + 8) { T.mode = 'stay'; T.goal = T.pos.clone(); } }
+  if (gx === undefined) { const sd = slot % 2 ? -1 : 1, rank = 1 + (slot >> 1), R = ((T.air ? 10 : 2.6) + L * 0.5) * rank, back = rank * (T.air ? 6 : 1); gx = P.x - fz * sd * R - fx * back; gz = P.z + fx * sd * R - fz * back; gy = P.y + (T.air ? 2 + rank : 0); with_ = true; }
+  const dx = gx - T.pos.x, dy = gy - T.pos.y, dz = gz - T.pos.z, d = Math.hypot(dx, dy, dz) || 1e-3;
+  if (T.air) {
+    const vmax = clamp(Math.max(def.speed, psp * 1.25 + 25), 12, 520), want = Math.min(vmax, d * 1.7);
+    let vx = dx / d * want, vy = dy / d * want, vz = dz / d * want;
+    if (with_) { vx += pv.x; vy += pv.y; vz += pv.z; const l = Math.hypot(vx, vy, vz); if (l > vmax) { vx *= vmax / l; vy *= vmax / l; vz *= vmax / l; } }
+    else if (def.moves === 'fly' && d < L * 3 + 30) { const c = def.speed * 0.3; vx += -dz / d * c; vz += dx / d * c; }   // (a thing that must keep moving goes round the place it was sent to)
+    const k = damp(2.8, dt); T.vel.x += (vx - T.vel.x) * k; T.vel.y += (vy - T.vel.y) * k; T.vel.z += (vz - T.vel.z) * k; T.pos.addScaledVector(T.vel, dt);
+    const floor = Math.max(terrainAt(T.pos.x, T.pos.z), WATER) + 2.5 + L * 0.14; if (T.pos.y < floor) { T.pos.y = floor; if (T.vel.y < 0) T.vel.y = 0; }
+  } else {
+    const hd = Math.hypot(dx, dz) || 1e-3, sp = Math.min(Math.max(def.speed, with_ ? psp * 1.1 : 0, 3), hd * 1.6, 70), near = with_ ? 0.7 : 1.4, k = damp(5, dt);
+    T.vel.x += ((hd > near ? dx / hd * sp : 0) - T.vel.x) * k; T.vel.z += ((hd > near ? dz / hd * sp : 0) - T.vel.z) * k; T.vel.y = 0; T.pos.x += T.vel.x * dt; T.pos.z += T.vel.z * dt;
+    const g = terrainAt(T.pos.x, T.pos.z);
+    T.pos.y = def.moves === 'float' ? Math.max(g + T.keel, WATER + T.keel * 0.55) : def.moves === 'swim' ? Math.max(g + 0.3, WATER - L * 0.12) : Math.max(g, WATER - L * 0.12);   // (a thing that floats rides with rather more than half of its hull out of the water)
+  }
+  // fallen too far behind, it comes to him as it first came: poured together at his side
+  if (with_ && Math.hypot(P.x - T.pos.x, P.z - T.pos.z) > (T.air ? 2400 : 380) + psp * 5) conjBeside(T, slot);
+  const hs = Math.hypot(T.vel.x, T.vel.z);
+  if (hs > 0.8) { const dyaw = wrapAngle(Math.atan2(-T.vel.x, -T.vel.z) - T.yaw); T.yaw += dyaw * damp(T.air ? 4 : 7, dt); T.bank = lerp(T.bank, T.air ? clamp(dyaw * 1.5, -0.85, 0.85) : 0, damp(3, dt)); }
+  else { if (with_) T.yaw += wrapAngle(Math.atan2(-fx, -fz) - T.yaw) * damp(2, dt); T.bank = lerp(T.bank, 0, damp(3, dt)); }
+  T.pitch = lerp(T.pitch, T.air ? clamp(Math.atan2(T.vel.y, Math.max(8, hs)), -0.7, 0.7) : 0, damp(3, dt));
+}
+// carrying him: it is where he is and goes as he steers; in the air it lends him its speed and spares his fire
+function conjRide(T, dt) {
+  const p = player, def = T.def;
+  if (T.air) { if (p.form !== 'phoenix' || p.sub || state === 'dead') return conjDown(true);
+    T.pos.copy(p.pos); T.yaw = p.yaw; T.pitch = p.pitch; T.bank = p.bank; T.vel.copy(dir3).multiplyScalar(p.speed);
+    const V = clamp(def.speed, 45, 420); if (state === 'play' && p.speed < V) p.speed = Math.min(V, p.speed + (25 + V * 0.5) * dt);
+    p.flame = Math.min(1, p.flame + dt / 100 * 0.85); if (!SH.def) phoenix.group.visible = false;
+  } else { if (p.form !== 'human' || p.swim || state === 'dead') return conjDown(true);
+    T.pos.copy(human.group.position); T.yaw = human.group.rotation.y; T.pitch = T.bank = 0; T.vel.copy(p.vel); if (!SH.def) human.group.visible = false; }
+}
+// every block of every thing, put where it is this frame
+function conjDraw(dt) {
+  const m = conjMesh(), A = m.instanceMatrix.array, G = m.geometry.attributes.aGlyph, WA = m.geometry.attributes.aWho; let n = 0, dirty = CONJ.dirty;
+  for (const T of CONJ.list) {
+    const rider = T === CONJ.mount || T.rider ? CJ_RIDER : 0;
+    if (n + T.N + rider > CJ_CAP) { T.off = -1; continue; }
+    if (T.off !== n || T.rd !== rider) { T.off = n; T.rd = rider; dirty = true; }
+    const def = T.def, L = def.length, S = T.S, k = T.t, ease = k * k * (3 - 2 * k), swirl = Math.sin(k * Math.PI), out = T.out, fly = T.air || def.moves === 'swim';
+    _se.set(T.air ? T.pitch * 0.8 : 0, T.yaw, T.air ? T.bank : 0, 'YXZ'); _m4.makeRotationFromEuler(_se); const R = _m4.elements;
+    const sp = Math.hypot(T.vel.x, T.vel.z), moving = clamp(sp / 2.5, 0, 1);
+    T.ph += dt * (def.alive && fly ? clamp(9 / L, 0.5, 2.4) : 0) * 6.2832; T.walk += dt * sp / Math.max(0.25, L * 0.42) * Math.PI; T.spin += dt * (def.moves === 'hover' || sp > 3 ? 24 : 5);
+    for (let i = 0; i < T.N; i++) {
+      const o = i * 3, ro = T.role[i], px = T.piv[o], py = T.piv[o + 1], pz = T.piv[o + 2]; let x = T.tgt[o], y = T.tgt[o + 1], z = T.tgt[o + 2];
+      if (def.alive) {
+        if (ro === 3 || ro === 4) { if (fly) { const d = Math.abs(x - px), a = Math.sin(T.ph - d * 0.35 / Math.max(0.3, L * 0.1)) * 0.55; y += Math.sin(a) * d; x -= Math.sign(x - px) * d * (1 - Math.cos(a)) * 0.6; } }
+        else if (ro >= 5 && ro <= 8) { if (!fly) { const a = Math.sin(T.walk + (ro === 5 || ro === 8 ? 0 : Math.PI)) * 0.5 * moving, c = Math.cos(a), sn = Math.sin(a), yy = y - py, zz = z - pz; y = py + yy * c - zz * sn; z = pz + yy * sn + zz * c; } }
+        else if (ro === 9) { const d = Math.abs(z - pz); if (fly) y += Math.sin(T.ph * 0.5 - z * 0.7 / Math.max(0.2, L * 0.1)) * d * 0.25; else x += Math.sin(time * 3.2 + z * 2) * d * 0.25 * (0.4 + moving); }
+        else if (ro === 0 || ro === 2) { if (def.moves === 'swim') y += Math.sin(T.ph * 0.5 - z * 5 / L) * L * 0.025; else if (!fly) y += Math.sin(T.walk * 2) * L * 0.006 * moving; }
+      }
+      if (ro === 13 || ro === 14) {   // a rotor about its mast, a wheel about its axle
+        const a = ro === 14 ? T.walk * 1.5 : T.spin, c = Math.cos(a), s = Math.sin(a), ex = x - px, ey = y - py, ez = z - pz, ax = T.ax[i];
+        if (ax === 0) { y = py + ey * c - ez * s; z = pz + ey * s + ez * c; } else if (ax === 1) { x = px + ex * c + ez * s; z = pz - ex * s + ez * c; } else { x = px + ex * c - ey * s; y = py + ex * s + ey * c; }
+      } else if (ro === 16) z += Math.sin(time * 1.7 + y * 0.6) * L * 0.006;   // (a sail fills)
+      const sd = T.seed[i] * 6.283;
+      if (k < 1) { const fx = T.from[o], fy = T.from[o + 1], fz = T.from[o + 2]; x = fx + (x - fx) * ease + Math.cos(sd + k * 7) * swirl * L * 0.12; y = fy + (y - fy) * ease + Math.sin(sd * 1.7 + k * 5) * swirl * L * 0.1; z = fz + (z - fz) * ease + Math.sin(sd + k * 6) * swirl * L * 0.12; }
+      if (out > 0) { x += Math.cos(sd) * out * out * L * 0.5; y += out * out * L * (0.3 + T.seed[i] * 0.9); z += Math.sin(sd) * out * out * L * 0.5; }   // (going: up and apart, like sparks)
+      x *= S; y *= S; z *= S;
+      const j = (n + i) * 16, sz = T.size * (k < 1 ? 0.7 + 0.6 * swirl * T.seed[i] : 1) * (1 - out * 0.85);
+      A[j] = R[0] * sz; A[j + 1] = R[1] * sz; A[j + 2] = R[2] * sz; A[j + 3] = 0; A[j + 4] = R[4] * sz; A[j + 5] = R[5] * sz; A[j + 6] = R[6] * sz; A[j + 7] = 0; A[j + 8] = R[8] * sz; A[j + 9] = R[9] * sz; A[j + 10] = R[10] * sz; A[j + 11] = 0;
+      A[j + 12] = T.pos.x + R[0] * x + R[4] * y + R[8] * z; A[j + 13] = T.pos.y + R[1] * x + R[5] * y + R[9] * z; A[j + 14] = T.pos.z + R[2] * x + R[6] * y + R[10] * z; A[j + 15] = 1;
+    }
+    // whoever it carries, as a few blocks sat on it: a body, a head, arms out to the sides
+    for (let i = 0; i < rider; i++) { const q = 0.32, x = T.seat[0] * S + (i === 4 ? -q * 1.4 : i === 5 ? q * 1.4 : 0), y = T.seat[1] * S + q * (i < 3 ? 0.6 + i : i === 3 ? 3.7 : i < 6 ? 2.4 : 0.5), z = T.seat[2] * S + (i > 5 ? -q * (i - 5) * 1.1 : 0), j = (n + T.N + i) * 16, sz = q * (i === 3 ? 1.15 : 1);
+      A[j] = R[0] * sz; A[j + 1] = R[1] * sz; A[j + 2] = R[2] * sz; A[j + 3] = 0; A[j + 4] = R[4] * sz; A[j + 5] = R[5] * sz; A[j + 6] = R[6] * sz; A[j + 7] = 0; A[j + 8] = R[8] * sz; A[j + 9] = R[9] * sz; A[j + 10] = R[10] * sz; A[j + 11] = 0;
+      A[j + 12] = T.pos.x + R[0] * x + R[4] * y + R[8] * z; A[j + 13] = T.pos.y + R[1] * x + R[5] * y + R[9] * z; A[j + 14] = T.pos.z + R[2] * x + R[6] * y + R[10] * z; A[j + 15] = 1; }
+    n += T.N + rider;
+  }
+  m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true;
+  // written in his name, in his colour (a little of the thing's own colour in it), block by block lighter or darker
+  if (dirty) { CONJ.dirty = false;
+    for (const T of CONJ.list) { if (T.off < 0) continue; const slot = T.mine ? -1 : NET.peers.get(T.owner)?.av?.slot, who = T.mine ? WHO_ME.value : Number.isInteger(slot) ? whoAlpha(slot) : 0, own = _cc.set(T.def.color), r0 = lerp(T.col.r, own.r, 0.28), g0 = lerp(T.col.g, own.g, 0.28), b0 = lerp(T.col.b, own.b, 0.28), tot = T.N + (T.rd || 0);
+      for (let i = 0; i < tot; i++) { const s = i < T.N ? T.seed[i] : 0.9, kk = (0.6 + s * 0.8) * (i < T.N ? 1.9 : 2.6); m.setColorAt(T.off + i, _cc.setRGB((i < T.N ? r0 : T.col.r) * kk, (i < T.N ? g0 : T.col.g) * kk, (i < T.N ? b0 : T.col.b) * kk));
+        G.array[T.off + i] = s < 0.78 ? Math.max(0, CJ_GLYPHS.indexOf(T.nm[i % T.nm.length])) : 36 + Math.floor(s * 997) % 25; WA.array[T.off + i] = who; } }
+    m.instanceColor.needsUpdate = true; G.needsUpdate = true; WA.needsUpdate = true; }
+  else if (n) { for (let i = 0, c = Math.ceil(n * 0.004); i < c; i++) { const q = Math.floor(Math.random() * n); G.array[q] = Math.random() < 0.5 ? 36 + Math.floor(Math.random() * 25) : G.array[q]; } G.needsUpdate = true; }
+}
+// ── told to the others. The recipe once, as a thing is made (and again to whoever asks: someone who came later); where each
+//    thing is, in his own word of where he is (see netSend: cj). What comes from another player is cleaned like anything else.
+const conjMoving = () => CONJ.list.some(T => T.mine && T.mode !== 'leave' && T.vel.lengthSq() > 1);
+function conjNet() { let a; for (const T of CONJ.list) if (T.mine && T.mode !== 'leave') (a ||= []).push([T.id, Math.round(T.pos.x * 10) / 10, Math.round(T.pos.y * 10) / 10, Math.round(T.pos.z * 10) / 10, Math.round(T.yaw * 100) / 100, T === CONJ.mount ? 1 : 0]); return a; }
+function conjTell(T, to) { if (!to) NET.lastSent = null;   // (and where it is goes out with his next word of where he is, at once)
+  if (NET.on && NET.ch) try { NET.ch.send({ type: 'broadcast', event: 'cj', payload: { i: NET.id, id: T.id, d: T.def, c: '#' + T.col.getHexString(), n: heroName, to } }); } catch {} }
+function conjHeard(m) {
+  if (!m || !m.i || m.i === NET.id) return;
+  if (m.q) { if (m.to === NET.id) { const T = CONJ.list.find(T => T.mine && T.id === m.q && T.mode !== 'leave'); if (T) conjTell(T, m.i); } return; }
+  if (m.to && m.to !== NET.id || CONJ.defs.size > 80) return;
+  const d = conjClean(m.d, m.d?.name); if (d) CONJ.defs.set(m.i + ':' + (m.id | 0), { d, c: /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : '#ffb060', n: String(m.n || '').slice(0, 14) });
+}
+function conjPeers(dt) {
+  const seen = new Set(), P0 = player.pos;
+  for (const [pid, P] of NET.peers) { const a = P.s && !P.npc ? P.cj : null; if (!a) continue;
+    for (const e of a) { if (!Array.isArray(e)) continue; const id = e[0] | 0, key = pid + ':' + id, x = +e[1], y = +e[2], z = +e[3]; if (!Number.isFinite(x + y + z)) continue; seen.add(key);
+      let T = CONJ.list.find(T => T.key === key);
+      if (!T) { const D = CONJ.defs.get(key);
+        if (!D) { if (!(time - (CONJ.askT.get(key) ?? -99) < 4)) { CONJ.askT.set(key, time); try { NET.ch.send({ type: 'broadcast', event: 'cj', payload: { i: NET.id, q: id, to: pid } }); } catch {} } continue; }
+        if ((x - P0.x) ** 2 + (z - P0.z) ** 2 > 3500 * 3500 || CONJ.list.filter(T => !T.mine).length >= 8) continue;
+        T = conjSpawn(D.d, { owner: pid, id, col: D.c, name: D.n }); T.key = key; T.pos.set(x, y, z); T.to.set(x, y, z); T.yaw = T.yawTo = +e[4] || 0; T.t = 0; for (let i = 0; i < T.N * 3; i++) T.from[i] = rnd(0.5); }
+      if (T.to.x !== x || T.to.y !== y || T.to.z !== z) { T.vel.set(x - T.to.x, y - T.to.y, z - T.to.z).divideScalar(clamp(time - T.seen, 0.16, 2)); T.seen = time; T.to.set(x, y, z); }
+      T.yawTo = +e[4] || 0; T.rider = e[5] ? 1 : 0; } }
+  for (const T of CONJ.list) { if (T.mine || T.mode === 'leave') continue;
+    if (!seen.has(T.key)) { if (time - T.seen > 2.5) conjLeave(T); continue; }
+    const k = damp(6, dt), ahead = Math.min(1.2, time - T.seen); if (ahead > 1) T.vel.multiplyScalar(1 - damp(2, dt));
+    T.pos.x += (T.to.x + T.vel.x * ahead - T.pos.x) * k; T.pos.y += (T.to.y + T.vel.y * ahead - T.pos.y) * k; T.pos.z += (T.to.z + T.vel.z * ahead - T.pos.z) * k;
+    T.yaw += wrapAngle(T.yawTo - T.yaw) * k; T.pitch = lerp(T.pitch, T.air ? clamp(Math.atan2(T.vel.y, Math.max(8, Math.hypot(T.vel.x, T.vel.z))), -0.7, 0.7) : 0, damp(3, dt)); }
+}
+function updateConj(dt) {
+  const C = CONJ, p = player; C.coolT -= dt;
+  if (NET.on && NET.peers.size) conjPeers(dt);
+  if (!C.list.length) { if (C.mesh && C.mesh.visible) { C.mesh.visible = false; C.mesh.count = 0; } return; }
+  const playing = state === 'play' || state === 'talk' || state === 'photo' || state === 'map';
+  let slot = 0, newest = null;
+  for (const T of C.list) {
+    T.t = Math.min(1, T.t + dt / 1.2);
+    if (T.mode === 'leave') { T.out += dt / 0.9; continue; }
+    if (!T.mine) continue;
+    if (state === 'dead' || state === 'title' || COSMOS.on || PL.on) { conjLeave(T); continue; }
+    newest = T;
+    if (playing) p.flame = Math.max(0, p.flame - T.def.cost / 320 * dt);   // (keeping it: a trickle)
+    if (T === C.mount) conjRide(T, dt); else conjMind(T, dt, slot++);
+    if (!T.def.alive && T.t >= 1 && Math.random() < 0.5) { const sp = T.vel.length(); if (sp > 25) { const L = T.def.length * T.S * 0.5, s = Math.sin(T.yaw), c = Math.cos(T.yaw); emit(T.pos.x + s * L + rnd(0.4), T.pos.y + rnd(0.4), T.pos.z + c * L + rnd(0.4), rnd(1.5), rnd(1.5), rnd(1.5), 0.3, pick(EMBER), 0.5, 1.2); } }   // (what drives a made thing shows behind it)
+  }
+  if (newest && p.flame < 0.1 && state === 'play' && time - (C.fadeT ?? -99) > 5) { C.fadeT = time; toast(`YOUR FIRE IS LOW · THE ${cjName(newest.def)} FADES`); conjLeave(newest); }
+  for (let i = C.list.length - 1; i >= 0; i--) if (C.list[i].out >= 1) { C.list.splice(i, 1); C.dirty = true; }
+  conjShots(dt); conjDraw(dt);
+}
+
 // ───────────────────────── your patron ─────────────────────────
 // The first time he comes into the world he chooses one of the Twelve to stand for him, and his fire burns in that god's
 // colour from then on — the bird, and the mark everyone else sees him by.
@@ -24697,6 +25058,8 @@ function voiceRun(a) {
   (TUT.voiced ||= {})[a.startsWith('goto:') ? 'goto' : a.startsWith('become:') ? 'become' : a] = time;
   const p = player, k = spaceAction()?.kind;
   if (a.startsWith('become:')) return shapeshift(a.slice(7));
+  if (a.startsWith('conjure:')) return void conjAsk(a.slice(8));
+  if (a.startsWith('order:')) return void conjOrder(a.slice(6));
   if (a.startsWith('name:')) return void renameSelf(a.slice(5));
   if (a.startsWith('view:')) { if (state === 'play') openPhoto(true); if (state === 'photo') photoPreset(+a.slice(5) || 1); return; }
   if ((a.startsWith('goto:') || a.startsWith('warp:')) && COSMOS.on) { const n = a.slice(a.indexOf(':') + 1).trim().toUpperCase(), B = COSMOS.bodies.find(B => B.name && (B.name.toUpperCase() === n || B.name.toUpperCase().startsWith(n) || n.includes(B.name.toUpperCase()))); if (B) { czGo(B.id); return; } if (/\b(world|home|earth|globe)\b/i.test(n)) { czGo('globe'); return; } }
@@ -27047,6 +27410,7 @@ function heard(text, recorded = false) {
   if (state === 'play' && GODM.on && globalThis.DAIMON?.hear(text)) return;   // (with the god in him he speaks to his own agents, by name: "atlas, run the tests" · "yes")
   if (state === 'play' && GODM.on && agxHear(text)) return;   // (and to the ones in his hamlet: "tell NAME to run the tests" · "ask NAME how it is going")
   if ((state === 'play' || state === 'photo') && dpHear(text)) return;   // (a direction to the camera)
+  if (conjHear(low, words, text)) return;   // (to what he has called up; or asking for something to be made)
   if (player.mount && words <= 4 && /\b(jump|leap|let go|get off)\b/.test(low)) return gflyLeap();
   if (flyAsk(text, false)) return;   // (how to fly: figure eights, the water, up and then down — said to the bird)
   if (birdHear(low, words)) return;   // (said to the bird)
@@ -34153,6 +34517,7 @@ function tick(dt) {
     streamChunks(Math.floor((p.pos.x + vx * lead) / CHUNK), Math.floor((p.pos.z + vz * lead) / CHUNK), XR.on ? 1 : BUILD_BUDGET + (hv > 150 && !TOUCH ? 1 : 0)); farStep(dt); }   // (the country ahead of him first)
   updateModels(dt); updateAsh(dt); updateBird(dt); barsTick(dt);
   updateShift(dt);
+  updateConj(dt);
   applyMirror(dt);
   updateNet(dt);
   updateCamera(dt);
@@ -43857,7 +44222,7 @@ setTimeout(() => xoHold(() => {
   state = 'title';
   titleStart();
   warmPrograms();
-  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window.__icarus = { GRW, grwGo, grwPut, grwQ, grwCoarse, keyCard, toast, AEON, AEON_K, aeonBolt, cosmosEnter, aeonVisit, aeonPath, aeonInit, updateAeons, aeonCosmos, PAL, palGround, palHit, palIn, TRK, palTrinket, palTrinketNear, PAL_TRINKETS, palLift, palPadNear, palLife, PRUN, palSleep, palBedNear, palStationNear, palGame, updatePalace, mapCross, czGo, cosmosMap, COSMOS, HY, mapCv: typeof mapCv !== 'undefined' ? mapCv : null, OSTAR, SANCT, TABLE, ostarAt, ostarGive, gotOly, pillarLight, perchLook, ROCK, ROCKK, rockSpot, rockFixed, rockFront, rockMake, rockBreak, mineSwing, gotMine, DROP, dropAdd, GATHER, gatherAct, errandNear, axeCheck, axeHeph, atForge, RECIPES, CRAFT, craftRows, craftRowDo, craftMake, bldList, invHas, DREAM, dreamSkip, topAt, surfAt, structHit, roostFind, dir3, MOUSE, turnForm, turnMan, turnBird, wingsOut, armsOut, TURNC, updatePerch, get camYaw() { return camYaw; }, get time() { return time; }, agBuild, agWeb, agReach, agSpans, agWool, agStill, agNear, AGM, agmRocks, agmIgnite, agmGround, agmPieces, agmBurnAt, agDeck, agmAct, FSH, fshTo, fshOn, fshNow, fshK, fshHeard, fshCpu, fbCpuHit, cpuPractice, MO, MODES, MOV, GP, SD, sdAtk, sdAlt, sdDo, sdEnd, CF, cfAt, cfBase, cfDo, cfHas, LG, lgPass, TR, trKey, LD, ldStep, ldCell: (x, z) => gpCell(x, z), gpAt, ldPct, kingZone, kingIn, tagPass, tagBurn, zbTurn, psSnap, psDo, jgSet, jgHit, moKey, moList, moCall, moStart, moWin, moKO, moRevive, moSay, moGot, moStep, moBoard, moBest, hgTake, hgY, svAdd, FB, fbFire, fbWind, fbSteer, fbMake, fbBlow, fbHeard, gotFb, teamOf, sameSide, INKW, MD, mdShotAt, mdEval, mdHeard, mdReady, mdCamOn, ARES_L, PW, matchSlot, mdK, xrayStep, HL, UVOLC, hadesWhere, hlWhat, hadesLand, underBase, lavaLight, REEF, SEALOOK, SEAK, reefK, reefSite, agentsMenu, AGW, landable, apClear, DIR, dirAdjust, dirAuto, dirFind, dirParse, dirPlace, dirPose, dirSay, dirStart, dpAnswer, qlGo, qlWhere, qlActive, qlTracked, FLIP, flipTo, flyAsk, flyLocal, flyCompile, flyRun, WRE, wreathFound, wreathPass, gotWreath, DECREE, decree, gotDecree, decreeDo, keeperAct, regReport, regNote, REG, RWAVE, waveAdd, waveTarget, waveRaise, gotWave, proWaveWarn, PRO_C, CHUNK, INV, FELL, CHOP, PLANT, BLD, PIECES, FORGE, treeFront, chopSwing, chopHit, fellStart, plantHere, plantAdd, bagShow, bldMode, bldPlace, bldTake, bldAim, pieceWhy, gotBld, gotFell, axeBegin, axeGot, axeForge, axeObj, invSave, invLoad, XF, NOTE, hushed, gotXf, xfOffer, xfAnswer, xfKey, xfEnd, xfStop, xfName, xfKind, xfShort, xfSdpOk, xfTrim, xfKnown, xfWho, xfTarget, xfCant, xfGone, xfShun, xfRekey, xfChoose, xfConfirm, xfNoteCmd, xfFileCmd, xfFilesCmd, xfList, xfSave, xfForget, xfRecStart, xfRecEnd, xfPack, xfPlay, xfNoteStop, xfWav, muEnc, muDec, xfCardDraw, xfAllOff, vcTrack, courierRelease, dropPeer, quiet, flood, shardShift, updatePart, NPCS, NPC_N, npcWho, npcHandle, npcStyle, npcCtx, npcThem, npcSees, npcAsk, npcAt, npcOn, npcHost, npcNoticed, npcHeard, npcSay, npcDm, updateNpcs, symSeal, symOpen, eyeRead, gotEye, CH, FAC, EYES, facKeep, chList, chNext, chShow, sendCh, gotDm, gotFc, gotFi, gotGod, factionCmd, messageCmd, courier, COUR, keeperLook, peerLook, birdDetail, wingGeos, KEEPER, bigName, SMALL, small, updateSmall, smallV, DAD, proAnswer, proTalkEnd, proTalkStep, CAMB, camBlendFrom, MGROUPS, menuGroup, menuDrawer, swimWings, SWIMT, stoneParts, stoneHit, BIG, warmPrograms, finishPrograms, WARM, get tierIdx() { return tierIdx; }, RG, AIM, ringsCmd, arenaFor, SAFE_R, updateAim, riseFromDeep, CIRC, circleStart, circleAim, cretePeer, updateNewcomer, matchCmd, matchStop, matchAgain, matchEnd, pylonBlaze, warStat, ringBlaze, perchClear, TAILS, tailPose, resetPose, toHumanTest: () => { const p = player; p.form = 'human'; p.cine = null; p.scale = 1; p.wings = false; p.perch = false; p.takeoff = null; p.tumble = false; p.sub = null; p.climb = null; p.vel.set(0, 0, 0); resetPose(); }, CARRY, partShift, AG, agTake, agSite, agCommand, agStanding, TOAST, ALPS, alpAt, MINTRO, matchSetOut, matchLeave, matchCpu, xrMode, xrRein, xrHear, RIDER, BIRD, birdHear, birdAuto, birdPet, birdTrick, birdRings, DP, dpHear, dpParse, dpExit, PART, GFLY, gflyStart, gflyEnd, gflyMount, gflyLeap, gflyLand, tourStart, airSay, DEEP, BIRDS, seaGust, currentAt, MATCH, matchWar, matchChallenge, gotMatch, matchOut, matchBoom, updateMatch, GODM, godMode, godDash, TRON, tronHit, tronTake, M3, STATS, AUTH, AREA, areaEnter, areaName, statsTick, statsSend, agentAsk, authShow, LIVE, menuGo, menuTap, MORPH, DIS, updateAsh, overheard, VFAST, chatCommand, MOD, get heroName() { return heroName; }, FAR, YIELDS, QL, qlShow, qlUpdate, itemMake, grantItem, questFinished, gotQshare, IS, wingLeap, startClimbStone, LIVING, ringPass, torchBurst, STOOP, stoopPull, CRAGS, cragsBuild, FOLDW, BIRDI, phxAlive, updateTakeoff, TORCH, torchStart, houseJoin, houseLeave, houseRings, myHouses, PV, XALB, xalbOpen, xalbGo, gotCrater, godPresence, PRES, showForm, birdK, birdPow, PLACE, placeNow, updatePlaces, proDrown, PRO_CLIMB, PRO_FAIL, gotLook, gotTear, gotKick, xmapPinch, lookWear, sagaStart, sagaAdvance, questEvent, GLITCH, PHX_S, godSound, LOOK, LOOK_SETS, lookApply, lookShow, lookAsk, lookCode, lookFrom, POOL, obsidianAt, updatePools, DRIFT, driftAdd, driftBlast, TEAR, leaveTalk, stick, keys, A3, XM, XMAP, xmapShow, xmapStep, xrMenuShow, xrMenuStep, xrMenuAt, xrMenuDo, handsToggle, xrStep, torchLight, audienceBegin, audienceEnd, CAVE, caveSite, caveHang, underRoof, caveDown, caveUp, ROCKS, meteoraAt, parthenonAt, stoneBuild, updateStone, TOMB, placeTombs, MEMO, REC, recStart, recStop, memoGo, momentNow, albumView, SNOW, WP, wpAdd, wpSelect, wpCycle, wpMarkHere, wpShare, guideWind, gotGuide, SHR, heldBy, UIL, WT, worldTitle, renameSelf, titleCard, CROWN, crownHit, updateCrownLife, FISH, fishCook, fishThrow, boilWater, VULT, vultSpawn, vultKill, airNova, GUIDE, guideShow, guideAsk, guideWhere, godTheme, THEME, MFX, INAPP, playUpright, startPlunge, divePose, CAMS, camClear, proBeat, buildCrete, TRACK, trackPeer, followPeer, aimPeer, peerNear, unfriend, FASK, gotFriend, gotTrail, trailAdopt, trailJoin, netTrail, updateCurrents, arenaPeerAt, GREAT, greatBegin, greatDone, greatFor, updateGreat, throwBolt, rankOf, might, learnSelf, raceBuild, raceEnd, isleOf, zeusHearth, findPrometheus, otherById, NEWC, watchCrete, gotWarp, RBEAM, remoteBeam, WATER, SCORCH, scorch, terrainAt, updateSkim, tsunamis, PERCH, perchSeek, perchGo, SESSION, FALLS, waterfalls, updateFalls, gotState, warpToPeer, mapP, mapTurn, mapNorth, mapPick, mapBirdAt, mapSX, mapSY, mapZoom, FACE, faceApply, faceCode, faceDecode, CRETE, creteWorld, aloneNow, proNet, CRATERS, crater, floodAt, RELIEF, mapMode, mapCells, HALO, paintSelf, capeFx, HEAVEN, stars, starMat, skyMat, TW, twisterSpawn, updateTwisters, DUNE, duneK, DUST, dustAt, dustFront, SQ, squallAt, squallsNear, VM, WC, wxGround, updateAir, SIZ, humanDive, overHeight, SHUN, shun, peerNamed, chatSay, ALBUM, albumAdd, albumShow, photoLive, landPose, SHOTS, photoCycle, biomeAt, biomeW, buildHadesHall, HEALTH, healthShow, healthDraw, healthLevel, updateHealth, setName, QUIET, applyQuiet, vcSeal, vcOpen, vcKey, VK, vcNear, voiceOn, SLIP, slipstream, ARENA, arenaCourse, arenaPass, arenaFinish, arenaClaim, gotArena, arenaMerge, hermesSendsOn, questOf, leapFromWater, spaceAction, ERUPT, erupt, launchBomb, RIV, riverNear, toBird, setLetters: v => { asciiOn = !!v; resize(); }, menuRefresh, talkChips, get GMORPH() { return GMORPH; }, startMorph, sampleShape, toneNow, xrGestures, XRG, godFire, godBloom, godWind, godQuake, godTime, QUAKE, TSHIFT, MENU, menuShow, menuItems, TAPAT, HIGH, HIGHT, buildHigh, FLOWERS, flowerAt, flowerCol, scorchFlowers, groundKind, footfall, SLOPE, cellRT, cellRT2, cellMat, glyphs, TITLE_SYNC, titleBurn, songHold, get VOCAL_AT() { return VOCAL_AT; }, PRAY, startPrayer, seatNear, seatOf, choosePatron, prayPose, updatePrayPrompt, EXPLAIN, showExplainer, GUST, gustBlow, gustFinish, gustAt, gustMake, gotWind, gustSend, updateGusts, STYX, styxAt, FERRY, startFerry, ferryStep, UD, udSpawn, udClear, udKill, nova, updateUndead, updateStyx, placeStyx, placeFixed, placeNamed, FOOT_SHOTS, PANTHEON, buildPantheon, PATRON, PATRONS, setPatron, showPatron, FRIENDS, befriend, ringPassed, gotRing, updateFriends, perchLand, perchUp, FLIES, updateFlies, AP, voiceParse, voiceDo, voiceRun, updateAuto, gazePoint, apMark, SH, SHAPES, shapeshift, shiftWord, startShift, endShift, builtinShape, xrLeave, xrCull, fakeHand, xrStart, xrFP, xrEye, xrArms, xrBody, xrFollow, xrHint, BLAZE, ignite, igniteNear, treesNear, WX, wxAt, godWeather, joinStorm, updateWeather, VOLCANOES, GRASS, inLava, updateLava, buildVolcano, CLOTH, animateCape, CHAT, chatLine, openChat, closeChat, sendChat, gotChat, snapPhoto, newShot, quad, divine, LOOKS, roomAt, chapel, impactPose, TUT, teach, LESSONS, cloudStorm, VC, vcCall, vcNew, gotRtc, gotFx, netFx, setMicMuted, FS, fsCheck, goFull, WR, flyWings, featherFx, respawnTop, setManWingsLR, inkOutline, who, whoList, updateWho, trail, spawnTrail, passHoop, nextHoop, hoopMat, godSay, fallbackNext, titleFly, titlePress, titleAsk, proPress, zeusSpeaks, zeusAt, death, phoenix, emit, burst, sunDir, setWings, setBurn, worldFx, scene, renderer, set flash(v) { flash = v; }, makeFireMat, fireMat, peerOf, avatarOf, paintPeer, peerHue, XR, xrFrame, xrMove, xrInput, xrHud, xrHudMake, WORLD, worldLook, worldSync, worldFlush, worldMark, placeShrines, saveData, postMat, pro, startPrologue, endPrologue, proSkip, placeTemple, setJet, applyAct, grantPerk, startTitans, strike, scare, setQuest, setDay: v => { dayT = v; }, get dayT() { return dayT; }, get storm() { return storm; }, titans, perks, others, temples, jet, hoops, photo, openPhoto, closePhoto, photoPreset, mapV, quests, startWarp, openMap, closeMap, warp, godById, player, BEACONS, gods, story, cinema, get state() { return state; }, get realm() { return realm; }, UNDER, hades, audio, NET, netSay, knocked, chunks, hitTest, dbgCam, setCamYaw: v => { camYaw = v; }, cam, body, PT, PC, jump, startClimb, startTrip, setCurl, applyMirror, meant, startCam, stopCam, ending, get endReady() { return endReady; }, dlg, human, setStorm: v => { storm = v; }, ear, noise, spoke, hail, sendOn, chainInfo, nextUnmet, get order() { return GOD_ORDER; }, flocks, souls, SPECIES_ALL: SPECIES, API, spawnBolt, CLOUD_SEA, cloudKinds, cloudTrail, get rain() { return rainAmt; }, forestAt, buildChunk, enterSea, tsunami, ripple, SEA, SHORE, skim, waterMat, waterY, setRealm, startEnding, talk, flags, pyres, pillars, pressSpace, becomeHuman, kindle, groundAt, heard, voiceCommand, saveGame, TEMPLE, MYKONOS, stats, mic, camera, startTalk, endTalk, applyTier, spawnGod, die, skyIslands, windmills, SPECIES, nearAnimal, SUMMIT, EDGE, MOUNT, SKY_LIMIT, START, SMOKE, SOOT, smokePuff, sootWet, paintFire, growTreeA, accToGeo, decoMat, SKID, skidAt, skidFrom, skidHeat, updateSkid, FAN, fanAt, fanBlaze, fanFlap, fanPass, gotFan, RR, rrJoin, rrMine, rrFetch, rrPlace, rrLayout, gotRjoin, XO, aeonAir, aeonSay, RGS, rgStep, BRAZ, brazCatch, gotBraz, updateBraz, get RING_DONE() { return RING_DONE; }, step: n => { for (let i = 0; i < n; i++) tick(1 / 60); } };
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window.__icarus = { GRW, grwGo, grwPut, grwQ, grwCoarse, CONJ, FOES, conjAsk, conjHear, conjOrder, conjSpawn, conjKit, conjClean, conjSettle, conjHeard, conjNet, keyCard, toast, AEON, AEON_K, aeonBolt, cosmosEnter, aeonVisit, aeonPath, aeonInit, updateAeons, aeonCosmos, PAL, palGround, palHit, palIn, TRK, palTrinket, palTrinketNear, PAL_TRINKETS, palLift, palPadNear, palLife, PRUN, palSleep, palBedNear, palStationNear, palGame, updatePalace, mapCross, czGo, cosmosMap, COSMOS, HY, mapCv: typeof mapCv !== 'undefined' ? mapCv : null, OSTAR, SANCT, TABLE, ostarAt, ostarGive, gotOly, pillarLight, perchLook, ROCK, ROCKK, rockSpot, rockFixed, rockFront, rockMake, rockBreak, mineSwing, gotMine, DROP, dropAdd, GATHER, gatherAct, errandNear, axeCheck, axeHeph, atForge, RECIPES, CRAFT, craftRows, craftRowDo, craftMake, bldList, invHas, DREAM, dreamSkip, topAt, surfAt, structHit, roostFind, dir3, MOUSE, turnForm, turnMan, turnBird, wingsOut, armsOut, TURNC, updatePerch, get camYaw() { return camYaw; }, get time() { return time; }, agBuild, agWeb, agReach, agSpans, agWool, agStill, agNear, AGM, agmRocks, agmIgnite, agmGround, agmPieces, agmBurnAt, agDeck, agmAct, FSH, fshTo, fshOn, fshNow, fshK, fshHeard, fshCpu, fbCpuHit, cpuPractice, MO, MODES, MOV, GP, SD, sdAtk, sdAlt, sdDo, sdEnd, CF, cfAt, cfBase, cfDo, cfHas, LG, lgPass, TR, trKey, LD, ldStep, ldCell: (x, z) => gpCell(x, z), gpAt, ldPct, kingZone, kingIn, tagPass, tagBurn, zbTurn, psSnap, psDo, jgSet, jgHit, moKey, moList, moCall, moStart, moWin, moKO, moRevive, moSay, moGot, moStep, moBoard, moBest, hgTake, hgY, svAdd, FB, fbFire, fbWind, fbSteer, fbMake, fbBlow, fbHeard, gotFb, teamOf, sameSide, INKW, MD, mdShotAt, mdEval, mdHeard, mdReady, mdCamOn, ARES_L, PW, matchSlot, mdK, xrayStep, HL, UVOLC, hadesWhere, hlWhat, hadesLand, underBase, lavaLight, REEF, SEALOOK, SEAK, reefK, reefSite, agentsMenu, AGW, landable, apClear, DIR, dirAdjust, dirAuto, dirFind, dirParse, dirPlace, dirPose, dirSay, dirStart, dpAnswer, qlGo, qlWhere, qlActive, qlTracked, FLIP, flipTo, flyAsk, flyLocal, flyCompile, flyRun, WRE, wreathFound, wreathPass, gotWreath, DECREE, decree, gotDecree, decreeDo, keeperAct, regReport, regNote, REG, RWAVE, waveAdd, waveTarget, waveRaise, gotWave, proWaveWarn, PRO_C, CHUNK, INV, FELL, CHOP, PLANT, BLD, PIECES, FORGE, treeFront, chopSwing, chopHit, fellStart, plantHere, plantAdd, bagShow, bldMode, bldPlace, bldTake, bldAim, pieceWhy, gotBld, gotFell, axeBegin, axeGot, axeForge, axeObj, invSave, invLoad, XF, NOTE, hushed, gotXf, xfOffer, xfAnswer, xfKey, xfEnd, xfStop, xfName, xfKind, xfShort, xfSdpOk, xfTrim, xfKnown, xfWho, xfTarget, xfCant, xfGone, xfShun, xfRekey, xfChoose, xfConfirm, xfNoteCmd, xfFileCmd, xfFilesCmd, xfList, xfSave, xfForget, xfRecStart, xfRecEnd, xfPack, xfPlay, xfNoteStop, xfWav, muEnc, muDec, xfCardDraw, xfAllOff, vcTrack, courierRelease, dropPeer, quiet, flood, shardShift, updatePart, NPCS, NPC_N, npcWho, npcHandle, npcStyle, npcCtx, npcThem, npcSees, npcAsk, npcAt, npcOn, npcHost, npcNoticed, npcHeard, npcSay, npcDm, updateNpcs, symSeal, symOpen, eyeRead, gotEye, CH, FAC, EYES, facKeep, chList, chNext, chShow, sendCh, gotDm, gotFc, gotFi, gotGod, factionCmd, messageCmd, courier, COUR, keeperLook, peerLook, birdDetail, wingGeos, KEEPER, bigName, SMALL, small, updateSmall, smallV, DAD, proAnswer, proTalkEnd, proTalkStep, CAMB, camBlendFrom, MGROUPS, menuGroup, menuDrawer, swimWings, SWIMT, stoneParts, stoneHit, BIG, warmPrograms, finishPrograms, WARM, get tierIdx() { return tierIdx; }, RG, AIM, ringsCmd, arenaFor, SAFE_R, updateAim, riseFromDeep, CIRC, circleStart, circleAim, cretePeer, updateNewcomer, matchCmd, matchStop, matchAgain, matchEnd, pylonBlaze, warStat, ringBlaze, perchClear, TAILS, tailPose, resetPose, toHumanTest: () => { const p = player; p.form = 'human'; p.cine = null; p.scale = 1; p.wings = false; p.perch = false; p.takeoff = null; p.tumble = false; p.sub = null; p.climb = null; p.vel.set(0, 0, 0); resetPose(); }, CARRY, partShift, AG, agTake, agSite, agCommand, agStanding, TOAST, ALPS, alpAt, MINTRO, matchSetOut, matchLeave, matchCpu, xrMode, xrRein, xrHear, RIDER, BIRD, birdHear, birdAuto, birdPet, birdTrick, birdRings, DP, dpHear, dpParse, dpExit, PART, GFLY, gflyStart, gflyEnd, gflyMount, gflyLeap, gflyLand, tourStart, airSay, DEEP, BIRDS, seaGust, currentAt, MATCH, matchWar, matchChallenge, gotMatch, matchOut, matchBoom, updateMatch, GODM, godMode, godDash, TRON, tronHit, tronTake, M3, STATS, AUTH, AREA, areaEnter, areaName, statsTick, statsSend, agentAsk, authShow, LIVE, menuGo, menuTap, MORPH, DIS, updateAsh, overheard, VFAST, chatCommand, MOD, get heroName() { return heroName; }, FAR, YIELDS, QL, qlShow, qlUpdate, itemMake, grantItem, questFinished, gotQshare, IS, wingLeap, startClimbStone, LIVING, ringPass, torchBurst, STOOP, stoopPull, CRAGS, cragsBuild, FOLDW, BIRDI, phxAlive, updateTakeoff, TORCH, torchStart, houseJoin, houseLeave, houseRings, myHouses, PV, XALB, xalbOpen, xalbGo, gotCrater, godPresence, PRES, showForm, birdK, birdPow, PLACE, placeNow, updatePlaces, proDrown, PRO_CLIMB, PRO_FAIL, gotLook, gotTear, gotKick, xmapPinch, lookWear, sagaStart, sagaAdvance, questEvent, GLITCH, PHX_S, godSound, LOOK, LOOK_SETS, lookApply, lookShow, lookAsk, lookCode, lookFrom, POOL, obsidianAt, updatePools, DRIFT, driftAdd, driftBlast, TEAR, leaveTalk, stick, keys, A3, XM, XMAP, xmapShow, xmapStep, xrMenuShow, xrMenuStep, xrMenuAt, xrMenuDo, handsToggle, xrStep, torchLight, audienceBegin, audienceEnd, CAVE, caveSite, caveHang, underRoof, caveDown, caveUp, ROCKS, meteoraAt, parthenonAt, stoneBuild, updateStone, TOMB, placeTombs, MEMO, REC, recStart, recStop, memoGo, momentNow, albumView, SNOW, WP, wpAdd, wpSelect, wpCycle, wpMarkHere, wpShare, guideWind, gotGuide, SHR, heldBy, UIL, WT, worldTitle, renameSelf, titleCard, CROWN, crownHit, updateCrownLife, FISH, fishCook, fishThrow, boilWater, VULT, vultSpawn, vultKill, airNova, GUIDE, guideShow, guideAsk, guideWhere, godTheme, THEME, MFX, INAPP, playUpright, startPlunge, divePose, CAMS, camClear, proBeat, buildCrete, TRACK, trackPeer, followPeer, aimPeer, peerNear, unfriend, FASK, gotFriend, gotTrail, trailAdopt, trailJoin, netTrail, updateCurrents, arenaPeerAt, GREAT, greatBegin, greatDone, greatFor, updateGreat, throwBolt, rankOf, might, learnSelf, raceBuild, raceEnd, isleOf, zeusHearth, findPrometheus, otherById, NEWC, watchCrete, gotWarp, RBEAM, remoteBeam, WATER, SCORCH, scorch, terrainAt, updateSkim, tsunamis, PERCH, perchSeek, perchGo, SESSION, FALLS, waterfalls, updateFalls, gotState, warpToPeer, mapP, mapTurn, mapNorth, mapPick, mapBirdAt, mapSX, mapSY, mapZoom, FACE, faceApply, faceCode, faceDecode, CRETE, creteWorld, aloneNow, proNet, CRATERS, crater, floodAt, RELIEF, mapMode, mapCells, HALO, paintSelf, capeFx, HEAVEN, stars, starMat, skyMat, TW, twisterSpawn, updateTwisters, DUNE, duneK, DUST, dustAt, dustFront, SQ, squallAt, squallsNear, VM, WC, wxGround, updateAir, SIZ, humanDive, overHeight, SHUN, shun, peerNamed, chatSay, ALBUM, albumAdd, albumShow, photoLive, landPose, SHOTS, photoCycle, biomeAt, biomeW, buildHadesHall, HEALTH, healthShow, healthDraw, healthLevel, updateHealth, setName, QUIET, applyQuiet, vcSeal, vcOpen, vcKey, VK, vcNear, voiceOn, SLIP, slipstream, ARENA, arenaCourse, arenaPass, arenaFinish, arenaClaim, gotArena, arenaMerge, hermesSendsOn, questOf, leapFromWater, spaceAction, ERUPT, erupt, launchBomb, RIV, riverNear, toBird, setLetters: v => { asciiOn = !!v; resize(); }, menuRefresh, talkChips, get GMORPH() { return GMORPH; }, startMorph, sampleShape, toneNow, xrGestures, XRG, godFire, godBloom, godWind, godQuake, godTime, QUAKE, TSHIFT, MENU, menuShow, menuItems, TAPAT, HIGH, HIGHT, buildHigh, FLOWERS, flowerAt, flowerCol, scorchFlowers, groundKind, footfall, SLOPE, cellRT, cellRT2, cellMat, glyphs, TITLE_SYNC, titleBurn, songHold, get VOCAL_AT() { return VOCAL_AT; }, PRAY, startPrayer, seatNear, seatOf, choosePatron, prayPose, updatePrayPrompt, EXPLAIN, showExplainer, GUST, gustBlow, gustFinish, gustAt, gustMake, gotWind, gustSend, updateGusts, STYX, styxAt, FERRY, startFerry, ferryStep, UD, udSpawn, udClear, udKill, nova, updateUndead, updateStyx, placeStyx, placeFixed, placeNamed, FOOT_SHOTS, PANTHEON, buildPantheon, PATRON, PATRONS, setPatron, showPatron, FRIENDS, befriend, ringPassed, gotRing, updateFriends, perchLand, perchUp, FLIES, updateFlies, AP, voiceParse, voiceDo, voiceRun, updateAuto, gazePoint, apMark, SH, SHAPES, shapeshift, shiftWord, startShift, endShift, builtinShape, xrLeave, xrCull, fakeHand, xrStart, xrFP, xrEye, xrArms, xrBody, xrFollow, xrHint, BLAZE, ignite, igniteNear, treesNear, WX, wxAt, godWeather, joinStorm, updateWeather, VOLCANOES, GRASS, inLava, updateLava, buildVolcano, CLOTH, animateCape, CHAT, chatLine, openChat, closeChat, sendChat, gotChat, snapPhoto, newShot, quad, divine, LOOKS, roomAt, chapel, impactPose, TUT, teach, LESSONS, cloudStorm, VC, vcCall, vcNew, gotRtc, gotFx, netFx, setMicMuted, FS, fsCheck, goFull, WR, flyWings, featherFx, respawnTop, setManWingsLR, inkOutline, who, whoList, updateWho, trail, spawnTrail, passHoop, nextHoop, hoopMat, godSay, fallbackNext, titleFly, titlePress, titleAsk, proPress, zeusSpeaks, zeusAt, death, phoenix, emit, burst, sunDir, setWings, setBurn, worldFx, scene, renderer, set flash(v) { flash = v; }, makeFireMat, fireMat, peerOf, avatarOf, paintPeer, peerHue, XR, xrFrame, xrMove, xrInput, xrHud, xrHudMake, WORLD, worldLook, worldSync, worldFlush, worldMark, placeShrines, saveData, postMat, pro, startPrologue, endPrologue, proSkip, placeTemple, setJet, applyAct, grantPerk, startTitans, strike, scare, setQuest, setDay: v => { dayT = v; }, get dayT() { return dayT; }, get storm() { return storm; }, titans, perks, others, temples, jet, hoops, photo, openPhoto, closePhoto, photoPreset, mapV, quests, startWarp, openMap, closeMap, warp, godById, player, BEACONS, gods, story, cinema, get state() { return state; }, get realm() { return realm; }, UNDER, hades, audio, NET, netSay, knocked, chunks, hitTest, dbgCam, setCamYaw: v => { camYaw = v; }, cam, body, PT, PC, jump, startClimb, startTrip, setCurl, applyMirror, meant, startCam, stopCam, ending, get endReady() { return endReady; }, dlg, human, setStorm: v => { storm = v; }, ear, noise, spoke, hail, sendOn, chainInfo, nextUnmet, get order() { return GOD_ORDER; }, flocks, souls, SPECIES_ALL: SPECIES, API, spawnBolt, CLOUD_SEA, cloudKinds, cloudTrail, get rain() { return rainAmt; }, forestAt, buildChunk, enterSea, tsunami, ripple, SEA, SHORE, skim, waterMat, waterY, setRealm, startEnding, talk, flags, pyres, pillars, pressSpace, becomeHuman, kindle, groundAt, heard, voiceCommand, saveGame, TEMPLE, MYKONOS, stats, mic, camera, startTalk, endTalk, applyTier, spawnGod, die, skyIslands, windmills, SPECIES, nearAnimal, SUMMIT, EDGE, MOUNT, SKY_LIMIT, START, SMOKE, SOOT, smokePuff, sootWet, paintFire, growTreeA, accToGeo, decoMat, SKID, skidAt, skidFrom, skidHeat, updateSkid, FAN, fanAt, fanBlaze, fanFlap, fanPass, gotFan, RR, rrJoin, rrMine, rrFetch, rrPlace, rrLayout, gotRjoin, XO, aeonAir, aeonSay, RGS, rgStep, BRAZ, brazCatch, gotBraz, updateBraz, get RING_DONE() { return RING_DONE; }, step: n => { for (let i = 0; i < n; i++) tick(1 / 60); } };
   if (window.__icarus) Object.assign(window.__icarus, { cpusCmd, MOD, die, deathLine, deathTell, gotDied, chatCommand, stopCmd, PANTHEON, AG, agTake, AGX, agxPoll, agxSend, agxDraw, agxTab, agxAt, agxHear, agxCommand, CH, chShow, sendChat, AGC, agCardOpen, agCardClose, agCardAct, areaBar, auiQuest, axeObj, chatLine, openChat, closeChat, chatFilter, STV, statsOpen, statsClose, statsGo, statsPages, statsMapOut, UISZ, uiSizeSet, AUID, auiDom, auiMarks, UIB, toast });
   if (window.__icarus) Object.assign(window.__icarus, { FLY, flyDrag, airLift });
   if (window.__icarus) Object.assign(window.__icarus, { XO, xoToSpace, xoCross, xoAdmin, xoPeer, xoSkyGot, xoWrite, xoStadium, gotState, COSMOS, czForm, PL });   // (tests: the crossing)
