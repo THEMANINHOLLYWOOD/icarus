@@ -1318,7 +1318,7 @@ const PL = { on: false, pend: null, B: null, kind: 0, seed: 0, s: 0, name: '', n
 //    north of home in the same country of numbers, as the worlds in space lie a long way out. So everything that stands round
 //    Olympus stays where it is, over the horizon; the weather, the sea, the trees and the animals are the same ones; and
 //    `realm` is still 'over'. Only an address that says ?world=greece opens it: GRW is null otherwise, and nothing is different.
-const GRW = /[?&]world=greece\b/.test(location.search) ? await import('./world/greece.js').then(m => m.open({ cap: TOUCH ? 24 : 0 })).catch(e => (console.error('greece', e), null)) : null;
+const GRW = /[?&]world=greece\b/.test(location.search) ? await import('./world/greece.js').then(m => m.open({ cap: TOUCH ? 24 : 0, build: new URLSearchParams(location.search).get('gbuild') || '' })).catch(e => (console.error('greece', e), null)) : null;
 const GRW_Z = GRW ? GRW.split : -Infinity;   // (north of this line the ground is hers)
 function netMe() { return PL.on ? PL.net : realm === 'under' ? 1 : 0; }
 const UNDER = { hades: null, arrive: null, ceil: 780, known: false, done: false };
@@ -1349,7 +1349,7 @@ function styxBend(th) {   // the long bends of it; straight where the ferry cros
   return smoothstep(0.03, 0.16, Math.abs(wrapAngle(th - STYX.th0))) * (80 * noise2(c * 1.7 + 11.3, sn * 1.7 - 7.1) + 26 * noise2(c * 5.3 + 3.7, sn * 5.3 + 5.9));
 }
 // the great mountain where the story starts; its summit stands above a sea of clouds
-const MOUNT = { x: 0, z: 2400, H: 1850, R: 1750 };
+const MOUNT = GRW?.mount ? { x: GRW.mount.x, z: GRW.mount.z - 172, H: GRW.mount.summitY - WATER, R: GRW.mount.R } : { x: 0, z: 2400, H: 1850, R: 1750 };   // (the new world's Olympus, where it has one: its table is cut level round the summit, and the table lies 172 m south of what is called the peak here: see TABLE)
 const STEEP = 1.25;          // slope (rise/run) the man can't stand on
 const DEATH_DROP = 16;       // metres of fall that kill
 // A man falls as a man does: the Earth's pull, 9.81 m/s² (the bird's is the same: see FLY), until the air holds him at the
@@ -1517,10 +1517,10 @@ function mountainAt(x, z) {
   const t = 1 - d / MOUNT.R, ridge = 1 - Math.abs(noise2(x / 260 + 7, z / 260 - 3));
   return MOUNT.H * Math.pow(t, 1.9) + (ridge * ridge * 170 + noise2(x / 80, z / 80) * 22) * Math.pow(t, 0.7) * (1 - t * 0.55);
 }
-const SUMMIT = baseHeight(MOUNT.x, MOUNT.z) + mountainAt(MOUNT.x, MOUNT.z) - 8;
+const SUMMIT = GRW?.mount ? GRW.mount.summitY : baseHeight(MOUNT.x, MOUNT.z) + mountainAt(MOUNT.x, MOUNT.z) - 8;
 const ALP_TOP = SUMMIT - 150;   // (nothing out there stands as high as the mountain)
-const SKY_LIMIT = SUMMIT + 620;
-const CLOUD_SEA = SUMMIT - 720;
+const SKY_LIMIT = GRW?.mount ? GRW.mount.ringY : SUMMIT + 620;   // (there, the wax starts to melt at the ring of cloud partway up the mountain, and the gods' house is above it)
+const CLOUD_SEA = GRW?.mount ? GRW.mount.ringY - 90 : SUMMIT - 720;
 const EDGE = { x: MOUNT.x - 3, z: MOUNT.z - 26 };   // the north lip of the summit, facing the hills
 // The table of the gods: behind the thrones and the house of Zeus the summit opens out into a broad high meadow on
 // cliffs, three hundred metres across and two hundred and fifty deep: short alpine turf, worn pale where the rock comes
@@ -1965,6 +1965,7 @@ function terrainColor(x, z, h, ny, out, o) {
     mix(n > 0.2 ? COL.ash : COL.basalt, smoothstep(v.R0, v.Rt + VCLIFF + 30, d) * 0.92);
     mix(COL.sulphur, smoothstep(v.Rl + 34, v.Rl + 10, d) * smoothstep(v.Rl - 2, v.Rl + 8, d) * smoothstep(-0.3, 0.35, n) * 0.85);
   }
+  if (z < GRW_Z && GRW.scars.length && h > WATER + 1) { const k = grwScar(x, z) * (0.72 + 0.2 * noise2(x / 23, z / 23)); if (k > 0) { const a = 0.085 + 0.05 * noise2(x / 9 + 3, z / 9); r += (a - r) * k; g += (a * 0.95 - g) * k; b += (a * 0.9 - b) * k; } }   // (burnt the night before: ash)
   out[o] = r; out[o + 1] = g; out[o + 2] = b;
 }
 
@@ -2047,7 +2048,7 @@ const _eF = new THREE.Euler();
 function part(acc, geo, x, y, z, sx, sy, sz, rgb, ry = 0, rx = 0, rz = 0) {
   _mat.compose(_p.set(x, y, z), _q.setFromEuler(_eF.set(rx, ry, rz)), _s.set(sx, sy, sz)); addGeo(acc, geo, _mat, rgb);
 }
-const forestAt = (x, z) => smoothstep(0.41, 0.56, noise2(x / 650 + 91.7, z / 650 - 37.3) * 0.5 + 0.5);   // 0 in the meadows, 1 in the deep wood
+const forestAt = (x, z) => (z < GRW_Z && GRW.scars.length ? 1 - grwScar(x, z) : 1) * smoothstep(0.41, 0.56, noise2(x / 650 + 91.7, z / 650 - 37.3) * 0.5 + 0.5);   // 0 in the meadows, 1 in the deep wood
 // which tree grows here: firs on the heights, pines below them, and in the low country oak and birch where it is wet,
 // olive and cypress where it is dry, and whole valleys that have turned
 function treeKind(x, z, y, r) {
@@ -2068,7 +2069,7 @@ const BIO = { blossom: [col('#f7b9d0'), col('#fbd3e1'), col('#f39ab8'), col('#ff
   stem: col('#d9d2c4'), night: col('#2a2440'), moss: col('#2f4a2a'), petal: col('#d9a9b8'), dusk: col('#27304a') };
 const _bw = [0, 0, 0];
 function biomeW(x, z) {   // how much of each (titanwood, lumen, blossom) this spot is: soft at the edges, so the ground changes over a walk, not a step
-  const far = z < GRW_Z ? 0 : smoothstep(2300, 2900, Math.hypot(x - MOUNT.x, z - MOUNT.z)) * (1 - duneK(x, z));   // (round Olympus the country is as it always was; and nothing of them in the sand sea)
+  const far = z < GRW_Z || GRW?.mount ? 0 : smoothstep(2300, 2900, Math.hypot(x - MOUNT.x, z - MOUNT.z)) * (1 - duneK(x, z));   // (and none anywhere once the mountain is the new world's: the old country round the origin is then far from it, and is never seen)   // (round Olympus the country is as it always was; and nothing of them in the sand sea)
   if (far <= 0) { _bw[0] = _bw[1] = _bw[2] = 0; return _bw; }
   const a = noise2(x / 2300 + 13.3, z / 2300 - 8.1), b = noise2(x / 2300 - 41.7, z / 2300 + 27.9);
   _bw[0] = smoothstep(0.24, 0.36, a) * far; _bw[1] = smoothstep(-0.28, -0.4, a) * far; _bw[2] = smoothstep(0.27, 0.39, b) * (1 - _bw[0]) * (1 - _bw[1]) * far;
@@ -2884,6 +2885,9 @@ function grwStream() {
 }
 // set down on the new world's ground (a bird is put in the air over it)
 function grwPut(x, z) { const p = player, g = Math.max(GRW.h(x, z), WATER); p.pos.set(x, g + (p.form === 'phoenix' ? 140 : 1.2), z); p.vel.set(0, 0, 0); p.vy = 0; p.grounded = false; p.fallTop = p.pos.y; checkpoint.copy(p.pos); SHORE.realm = ''; }
+// over her Olympus the sun's roof stands above the summit (eased in round the mountain); and where the night before burnt the country
+const grwLift = P => GRW?.mount ? smoothstep(MOUNT.R * 1.4, MOUNT.R * 0.95, Math.hypot(P.x - MOUNT.x, P.z - MOUNT.z - 172)) * (SUMMIT + 420 - SKY_LIMIT) : 0;
+function grwScar(x, z) { let k = 0; for (const s of GRW.scars) { const dx = x - s.x, dz = z - s.z; if (dx > s.r || dx < -s.r || dz > s.r || dz < -s.r) continue; k = Math.max(k, 1 - smoothstep(s.r * 0.7, s.r, Math.hypot(dx, dz))); } return k; }
 // her places, named in the air: the nearest few that are in view, with how far off; a word on reaching one; and all of them
 // among his marks (N), nearest to Knossos first, so a light and a wind can be stood up to any of them
 const GRWL = { els: [], t: 0, near: [], told: new Set(), marks: null };
@@ -2898,7 +2902,7 @@ function grwLabels(dt) {
   L.els.forEach((el, i) => { const o = L.near[i]; placeMarker(el, o ? o.S.x : 0, o ? o.S.y + 30 + o.d * 0.02 : 0, o ? o.S.z : 0, play && !!o && o.d > 260, '△', o ? `${grwName(o.id)} · ${fmtDist(o.d).toUpperCase()}` : '', false); });
 }
 // he wakes in the new world at Knossos, whatever his story at home (which is read here and never written: see saveGame)
-function grwBoot() { const S = GRW.start; GRW.onTile = grwLanded; resumed = true; realm = 'over'; story.cv = CRETE_V; if (story.phase !== 'free') story.phase = 'free'; grwPut(S.x, S.z); }
+function grwBoot() { const S = GRW.start; GRW.onTile = grwLanded; resumed = true; realm = 'over'; story.cv = CRETE_V; if (story.phase !== 'free') story.phase = 'free'; if (GRW.titans.length) story.titans = 'stone'; grwPut(S.x, S.z); }   // (the morning after: the Titans already stone, where the map says)
 // (and to a named place of hers, once its ground has come: the tests, and later the ways between places)
 async function grwGo(id, form) { const S = typeof id === 'string' ? GRW.site(id) : id; if (!S) return false; await GRW.ready(S.x, S.z, (VIEW_R + VIEW_X + 3) * CHUNK);
   if (form === 'human' && player.form !== 'human') { player.form = 'human'; player.wings = false; } grwPut(S.x, S.z); streamChunks(Math.floor(S.x / CHUNK), Math.floor(S.z / CHUNK), 40); return true; }
@@ -14190,8 +14194,9 @@ function updatePhoenix(dt) {
   } else if (p.flapCD < -(2.4 + glide * 3.4) && !diving) { p.flapCD = 0; p.flapPhase = 0; p.vy += 1; p.speed += 0.4 * BKf; audio.sfx.flap(0.4); fanFlap(0.2); if (WR.A < 0.25) WR.th = 0; WR.beat = Math.max(WR.beat, 0.55); }   // one lazy beat to hold the glide
 
   // the sky limit: linger above it and the sun takes your wings
-  const lifted = AEON.hiT > time, roof = SKY_LIMIT + perks.sun * 320 + (cosmosOpen() || PL.on || lifted ? 1e7 : 0);   // (out on a world, the top of its own air is the way out: see plStep)   // (the keeper, with the god in him: no roof at all, see COSMOS)   // (lifted: taken up there in the air of a great bird, see aeonAir)
+  const lifted = AEON.hiT > time, roof = SKY_LIMIT + perks.sun * 320 + (cosmosOpen() || PL.on || lifted ? 1e7 : 0) + grwLift(p.pos);   // (out on a world, the top of its own air is the way out: see plStep)   // (the keeper, with the god in him: no roof at all, see COSMOS)   // (lifted: taken up there in the air of a great bird, see aeonAir)
   heat = p.riding ? 0 : lifted ? (AEON.airK > 0.3 ? 0 : smoothstep(AEON.hiT - 12, AEON.hiT, time)) : smoothstep(roof - 260, roof, p.pos.y);   // (out of the bird's air his time runs down, and the sun comes on over the last of it)
+  if (GRW?.mount && p.pos.y > SKY_LIMIT + perks.sun * 320 && !p.riding && !lifted) { heat = Math.max(heat, 0.42); if (!(time - (GRWL.waxT ?? -99) < 40)) { GRWL.waxT = time; toast('ABOVE THE RING OF CLOUD · YOUR WAX IS RUNNING · THE HOUSE OF THE GODS IS HIGHER'); } }   // (the way up to the gods is a dangerous one)
   p.skyT = p.pos.y > roof && !p.riding ? p.skyT + dt : Math.max(0, p.skyT - dt);
   if (!PL.on) updateHoops(dt);
   slipstream(dt);
@@ -19528,11 +19533,12 @@ const titans = others.filter(o => o.march);
 const TITAN_R0 = 4300, TITAN_R1 = 2650;
 function seatTitan(o, r, stone) {
   o.rad = r; o.x = MOUNT.x + Math.cos(o.ang) * r; o.z = MOUNT.z + Math.sin(o.ang) * r; o.gy = Math.max(terrainAt(o.x, o.z), WATER) - 2;
+  if (GRW?.titans.length) { const t = GRW.titans[titans.indexOf(o) % GRW.titans.length]; o.x = t.x; o.z = t.z; o.gy = Math.max(terrainAt(o.x, o.z), WATER - 14) - 2; }   // (in the new world: where each of them was struck, some of them out in the sea)
   o.yaw = Math.atan2(-(MOUNT.x - o.x), -(MOUNT.z - o.z));   // facing the mountain
   o.stone = stone; o.active = stone; o.group.visible = true;
   o.mesh.material.color.setRGB(...(stone ? [1, 1, 1] : [1.25, 1.05, 0.95])); o.mesh.material.emissive.setRGB(...(stone ? [0, 0, 0] : [0.16, 0.06, 0.02]));
   o.mesh.rotation.x = stone ? 0.3 : 0;   // struck, they go down on one knee and stay there
-  o.group.position.set(o.x, o.gy - (stone ? o.S * 0.5 : 0), o.z); o.group.rotation.y = o.yaw;
+  o.group.position.set(o.x, o.gy - (stone ? o.S * (GRW?.titans.length ? 0.1 : 0.5) : 0), o.z); o.group.rotation.y = o.yaw;   // (in the new world they are landmarks: struck, but standing nearly their whole height out of the ground or the sea)
 }
 // everyone who has a fixed place in whichever country he is in
 function placeFixed() {
@@ -22228,7 +22234,9 @@ function meteoraAt(cx, cz) {   // is there a stand of rock in this square of cou
 }
 // (nothing grows on the hill of the Parthenon: the ground round it is kept clear, out past its steps)
 function parthNear(x, z, r) { const S = realm === 'over' ? parthenonAt() : null; return !!S && (x - S.x) ** 2 + (z - S.z) ** 2 < (58 + r * 0.5) ** 2; }
-function parthenonAt() {   // the one hill: the broadest high shoulder of ground within reach of the mountain, found once
+function parthenonAt() {
+  if (GRW) return null;   // (a thousand years too early)
+    // the one hill: the broadest high shoulder of ground within reach of the mountain, found once
   if (ROCKS.parthDone) return ROCKS.parth;   // (looked for once: found, or not there)
   ROCKS.parthDone = true;
   let best = null;
@@ -31976,7 +31984,7 @@ function cnArm(cn) {
 }
 // the same island, stood in the world: everything of it but its own sky, sun and sea
 function creteWorld() {
-  if (CRETE.group) return;
+  if (CRETE.group || GRW?.mount) return;   // (the island of the old opening is not set down in the new world's sea)
   const B = buildCrete(true), g = CRETE.group = new THREE.Group();
   for (const o of [...B.sc.children]) { if (o.isLight || o === B.sky || o === B.halo || o === B.disc || o === B.feathers || o.material?.isShaderMaterial) { o.geometry?.dispose(); o.material?.dispose?.(); continue; } g.add(o); }
   g.position.set(CRETE.x - PRO_C.x, WATER, CRETE.z - PRO_C.z); g.updateMatrixWorld(true);
@@ -40483,7 +40491,7 @@ function aeonPose(A, tc) {
 }
 // one of them leaves its round and comes over him: in ahead of where he is looking, and over his head
 function aeonVisit(id, first = false) {
-  const E = AEON; aeonInit(); if (GRW || E.visit || realm !== 'over' || PL.on || COSMOS.on) return false;
+  const E = AEON; aeonInit(); if (GRW && !GRW.mount || E.visit || realm !== 'over' || PL.on || COSMOS.on) return false;
   const A = E.list.find(a => a.id === id) || E.list[0], p = player;
   camera.getWorldDirection(_gbA); let fx = _gbA.x, fz = _gbA.z; const l = Math.hypot(fx, fz); if (l < 0.05) { fx = -Math.sin(p.yaw); fz = -Math.cos(p.yaw); } else { fx /= l; fz /= l; }
   const V = E.visit = { A, t: 0, T: 150, sw: false, told: false, first, y: 0, y0: clamp(p.pos.y + 620, 1500, 3300), yT: 0, cx: p.pos.x, cz: p.pos.z, fx, fz };
@@ -44379,7 +44387,7 @@ setTimeout(() => xoHold(() => {
   $('ctl').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); $('ctl').classList.remove('open'); if (b.dataset.c === 'tilt') useTilt(); else useStick(); });
   $('ctlBtn').addEventListener('click', e => { e.stopPropagation(); if (tilt.on) { useStick(); toast('THE STICK · LEFT THUMB'); } else useTilt(); });
   if (realm === 'over') zeusHome();
-  buildPantheon(); creteWorld();
+  buildPantheon(); if (!GRW?.mount) creteWorld();
   placeFixed();
   if (realm === 'under') setRealm('under');
   streamChunks(Math.floor(player.pos.x / CHUNK), Math.floor(player.pos.z / CHUNK), 60);

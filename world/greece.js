@@ -56,11 +56,11 @@ function keepRecordsHome() {
   return { held, real: real || null };
 }
 
-export async function open({ base = new URL('./greece/', import.meta.url).href, guard = true, fetcher = null, cap = 0 } = {}) {
+export async function open({ base = new URL('./greece/', import.meta.url).href, guard = true, fetcher = null, cap = 0, build: named = '' } = {}) {
   const kept = guard ? keepRecordsHome() : { held: [], real: null };
   const get = fetcher || kept.real || globalThis.fetch.bind(globalThis);
   const json = async (u, o) => { const r = await get(u, o); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
-  const build = (await json(base + 'latest.json', { cache: 'no-store' })).build, root = `${base}${build}/`, M = await json(root + 'manifest.json');
+  const build = /^[a-z0-9][a-z0-9\-]{0,40}$/.test(named || '') ? named : (await json(base + 'latest.json', { cache: 'no-store' })).build, root = `${base}${build}/`, M = await json(root + 'manifest.json');   // (named: a build other than the latest, to try it)
   const [ox, oz] = M.origin, [W, D] = M.size, deep = M.deep, hMin = M.hMin, step = M.step, NS = M.tileSamples, NL = M.levels, top = NL - 1;
   const lev = [];
   for (let L = 0; L < NL; L++) {
@@ -139,7 +139,7 @@ export async function open({ base = new URL('./greece/', import.meta.url).href, 
   const sites = M.sites || {}, site = id => sites[id] || null, start = sites[M.start || 'knossos'] || { x: ox + W / 2, z: oz + D / 2 };
   await ready(start.x, start.z);
   return {
-    build, manifest: M, split: M.split, water: M.water, deep, origin: [ox, oz], size: [W, D], sites, site, start,
+    build, manifest: M, split: M.split, water: M.water, deep, origin: [ox, oz], size: [W, D], sites, site, start, mount: M.mount || null, titans: M.titans || [], scars: M.scars || [],
     h, hL, want, fine, ready, held: kept.held,
     set onTile(f) { onTile = f; }, get onTile() { return onTile; },
     stats: () => ({ build, ...S, flying, fine: fineAt.size, levels: lev.map(G => `${G.got}/${G.n}`), mem: Math.round(lev.reduce((a, G) => a + G.got, 0) * NS * NS * 2 / 1024) + ' KB', held: kept.held.length }),
