@@ -12,7 +12,7 @@ const KINDS = ['walk', 'fly', 'swim'];
 //    in fire is worked out here from those, never taken from the model.
 const FORMS = ['ell', 'box', 'cyl', 'cone', 'wedge'];
 const MAKE_ROLES = [...ROLES, 'engine', 'rotor', 'wheel', 'gun', 'sail', 'blade', 'shield', 'seat'];
-const MOVES = ['fly', 'hover', 'walk', 'roll', 'swim', 'float'];
+const MOVES = ['fly', 'hover', 'walk', 'roll', 'swim', 'float', 'still', 'held'];
 const CAN = ['ram', 'shoot', 'burn', 'grab', 'shield', 'carry'];
 const MAKE = `You build a thing out of simple solids for a game. The player has a god's power: he asked for something to be made, and it will fly, walk or float beside him and do as he says. It may be a creature, a machine from any age, a vehicle, a weapon that moves by itself, anything at all. Give its shape.
 Coordinates are metres in the thing's own frame: +y is up, -z is forward (its nose is toward -z), +x is its right.
@@ -22,7 +22,7 @@ Each part has "form", one of: ell (an ellipsoid), box, cyl (a cylinder lying alo
 "role" is one of: ${MAKE_ROLES.join(', ')}. Mark wings wingL / wingR (left is -x), legs legFL / legFR / legBL / legBR (a two-legged thing uses legBL and legBR), tails "tail", fins and tailplanes "fin", engines and exhausts "engine", anything that spins about a mast or a hub "rotor", wheels "wheel", barrels and launchers "gun", sails "sail", cutting edges and rams "blade", armour plates "shield", where a rider sits "seat".
 Use at least 8 parts and at most 28. It is drawn in small blocks and seen from far off, so make the silhouette unmistakable: bold shapes and true proportions; no fine detail.
 "alive": true for a creature (its wings beat, its legs walk), false for a machine or an object (it is rigid; rotors and wheels turn).
-"moves": how it gets about: fly (it needs speed, like a plane or a bird), hover (it can stand still in the air: a helicopter, a balloon, an airship, a spirit), walk, roll, swim (under the water), float (a boat or a raft, on the surface of the sea; never for something that goes through the air).
+"moves": how it gets about: fly (it needs speed, like a plane or a bird), hover (it can stand still in the air: a helicopter, a balloon, an airship, a spirit), walk, roll, swim (under the water), float (a boat or a raft, on the surface of the sea; never for something that goes through the air), still (it does not move at all: a wall, a bridge, a tower, a house, a gate, steps; build it standing on the ground at y 0, its length across from side to side), held (he carries it in his hand: a shield, a spear, a sword, a bow, a net, a torch, a lamp; small, two metres at most).
 "length": nose to tail in metres, at its real size (wingspan if that is larger). "speed": its real top speed in metres a second. "tough": from 1 (paper) to 10 (a battleship). "seats": how many riders it can carry (0 if none).
 "can": up to two of: ${CAN.join(', ')} (carry: it can bear a rider).
 "color": its main colour as #rrggbb.

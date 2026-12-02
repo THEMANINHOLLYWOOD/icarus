@@ -8739,7 +8739,7 @@ function netJoin() {
   ch.on('broadcast', { event: 'qshare' }, ({ payload: m }) => gotQshare(m));
   ch.on('broadcast', { event: 'mod' }, ({ payload: m }) => gotMod(m));
   ch.on('broadcast', { event: 'match' }, ({ payload: m }) => gotMatch(m));
-  ch.on('broadcast', { event: 'wind' }, ({ payload: m }) => gotWind(m)); ch.on('broadcast', { event: 'cj' }, ({ payload: m }) => conjHeard(m)); ch.on('broadcast', { event: 'mn' }, ({ payload: m }) => monHeard(m)); ch.on('broadcast', { event: 'mh' }, ({ payload: m }) => monHit(m)); ch.on('broadcast', { event: 'zs' }, ({ payload: m }) => zomHeard(m)); ch.on('broadcast', { event: 'zh' }, ({ payload: m }) => zomHit(m)); ch.on('broadcast', { event: 'braz' }, ({ payload: m }) => gotBraz(m));
+  ch.on('broadcast', { event: 'wind' }, ({ payload: m }) => gotWind(m)); ch.on('broadcast', { event: 'cj' }, ({ payload: m }) => conjHeard(m)); ch.on('broadcast', { event: 'cw' }, ({ payload: m }) => cwHeard(m)); ch.on('broadcast', { event: 'mn' }, ({ payload: m }) => monHeard(m)); ch.on('broadcast', { event: 'mh' }, ({ payload: m }) => monHit(m)); ch.on('broadcast', { event: 'zs' }, ({ payload: m }) => zomHeard(m)); ch.on('broadcast', { event: 'zh' }, ({ payload: m }) => zomHit(m)); ch.on('broadcast', { event: 'braz' }, ({ payload: m }) => gotBraz(m));
   ch.on('broadcast', { event: 'guide' }, ({ payload: m }) => gotGuide(m));
   ch.on('broadcast', { event: 'warp' }, ({ payload: m }) => gotWarp(m));
   ch.on('broadcast', { event: 'trail' }, ({ payload: m }) => gotTrail(m));
@@ -21973,7 +21973,7 @@ const _m4 = new THREE.Matrix4();
 // he has made: the recipe goes out once as it is made (cj), and after that where it is rides along in his own word of where
 // he is. Out of a fight it passes through other players. What there is to fight is whatever FOES says there is.
 const CJ_ROLES = [...SH_ROLES, 'engine', 'rotor', 'wheel', 'gun', 'sail', 'blade', 'shield', 'seat'];   // (12 engine, 13 rotor, 14 wheel, 15 gun, 16 sail, 17 blade, 18 shield, 19 seat)
-const CJ_FORMS = ['ell', 'box', 'cyl', 'cone', 'wedge'], CJ_MOVES = ['fly', 'hover', 'walk', 'roll', 'swim', 'float'], CJ_CAN = ['ram', 'shoot', 'burn', 'grab', 'shield', 'carry'];
+const CJ_FORMS = ['ell', 'box', 'cyl', 'cone', 'wedge'], CJ_MOVES = ['fly', 'hover', 'walk', 'roll', 'swim', 'float', 'still', 'held'], CJ_CAN = ['ram', 'shoot', 'burn', 'grab', 'shield', 'carry'];
 const CJ_CAP = TOUCH ? 1600 : 3600, CJ_MINE = TOUCH ? 2 : 3, CJ_N = TOUCH ? 230 : 330, CJ_THEIRS = TOUCH ? 140 : 210, CJ_RIDER = 9, CJ_GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#@%&$*+=?!/\\|<>{}[]()^~:;';
 const CONJ = { list: [], mesh: null, busy: false, seq: 0, mount: null, coolT: 0, defs: new Map(), askT: new Map(), shots: [], told: false, dirty: true };
 const FOES = [];   // (each: a function giving what there is to fight just now, as { x, y, z, r, live(), hurt(n) }; the monsters add themselves here)
@@ -21996,12 +21996,29 @@ function conjClean(o, name) {
 // stood on its feet or its wheels; or, for anything else, centred on its body
 function conjSettle(d) {
   const ps = d.parts, low = p => p.c[1] - (Math.abs(p.pitch) > 0.6 ? Math.max(p.s[1], p.s[2]) : p.s[1]); let dy = 0, dz = 0;
-  if (d.moves === 'walk' || d.moves === 'roll') dy = -Math.min(...ps.map(low)); else { const b = ps.find(p => p.role === 'body') || ps[0]; dy = -b.c[1]; dz = -b.c[2]; }
+  if (d.moves === 'walk' || d.moves === 'roll' || d.moves === 'still') dy = -Math.min(...ps.map(low)); else { const b = ps.find(p => p.role === 'body') || ps[0]; dy = -b.c[1]; dz = -b.c[2]; }
   return { ...d, parts: ps.map(p => ({ ...p, c: [p.c[0], p.c[1] + dy, p.c[2] + dz] })) };
 }
 // the ones kept here: asked for most, and they come at once
 const P5 = (form, role, c, s, pitch = 0, yaw = 0) => ({ form, role, c, s, pitch, yaw });
 const CJ_KIT = {
+  // what stays put where he looks, standing while he feeds it fire: you can stand on it, and nothing goes through it
+  wall: { alive: false, moves: 'still', length: 16, speed: 3, tough: 8, seats: 0, can: ['shield'], color: '#a39a86', parts: [
+    P5('box', 'body', [0, 2.6, 0], [8, 2.6, 0.75]), P5('box', 'other', [-6.4, 5.7, 0], [1.1, 0.5, 0.8]), P5('box', 'other', [-2.1, 5.7, 0], [1.1, 0.5, 0.8]), P5('box', 'other', [2.1, 5.7, 0], [1.1, 0.5, 0.8]), P5('box', 'other', [6.4, 5.7, 0], [1.1, 0.5, 0.8]),
+    P5('box', 'other', [-8, 2.9, 0], [0.9, 2.9, 1.2]), P5('box', 'other', [8, 2.9, 0], [0.9, 2.9, 1.2])] },
+  bridge: { alive: false, moves: 'still', length: 34, speed: 3, tough: 6, seats: 0, can: [], color: '#9a7a52', parts: [
+    P5('box', 'body', [0, 0.3, 0], [2.4, 0.3, 17]), P5('box', 'other', [-2.3, 1.2, 0], [0.12, 0.08, 17]), P5('box', 'other', [2.3, 1.2, 0], [0.12, 0.08, 17]),
+    P5('box', 'other', [-2.3, 0.75, -12], [0.14, 0.5, 0.14]), P5('box', 'other', [2.3, 0.75, -12], [0.14, 0.5, 0.14]), P5('box', 'other', [-2.3, 0.75, 0], [0.14, 0.5, 0.14]), P5('box', 'other', [2.3, 0.75, 0], [0.14, 0.5, 0.14]), P5('box', 'other', [-2.3, 0.75, 12], [0.14, 0.5, 0.14]), P5('box', 'other', [2.3, 0.75, 12], [0.14, 0.5, 0.14])] },
+  tower: { alive: false, moves: 'still', length: 24, speed: 3, tough: 9, seats: 0, can: ['shield'], color: '#b0a68e', parts: [
+    P5('cyl', 'body', [0, 10, 0], [3.4, 10, 3.4]), P5('box', 'other', [0, 20.4, 0], [4.1, 0.5, 4.1]), P5('box', 'other', [-3.4, 21.6, 0], [0.6, 0.8, 1.1]), P5('box', 'other', [3.4, 21.6, 0], [0.6, 0.8, 1.1]), P5('box', 'other', [0, 21.6, -3.4], [1.1, 0.8, 0.6]), P5('box', 'other', [0, 21.6, 3.4], [1.1, 0.8, 0.6]),
+    P5('box', 'other', [0, 1.6, 3.35], [1, 1.6, 0.2])] },
+  // what he holds: on his arm, in his hand
+  shield: { alive: false, moves: 'held', length: 1.7, speed: 3, tough: 5, seats: 0, can: ['shield'], color: '#b08a3a', parts: [
+    P5('cyl', 'shield', [0, 0, 0], [0.82, 0.82, 0.07], 1.5708), P5('ell', 'other', [0, 0, -0.1], [0.2, 0.2, 0.12]), P5('box', 'other', [0, 0, 0.05], [0.84, 0.06, 0.06]), P5('box', 'other', [0, 0, 0.05], [0.06, 0.84, 0.06])] },
+  spear: { alive: false, moves: 'held', length: 2.8, speed: 3, tough: 2, seats: 0, can: ['shoot'], color: '#ff8a2a', parts: [
+    P5('cyl', 'body', [0, 0, 0.1], [0.05, 0.05, 1.2]), P5('cone', 'blade', [0, 0, -1.3], [0.12, 0.1, 0.25]), P5('ell', 'other', [0, 0, -1.25], [0.2, 0.2, 0.35]), P5('ell', 'tail', [0, 0, 1.3], [0.08, 0.08, 0.12])] },
+  net: { alive: false, moves: 'held', length: 2.2, speed: 3, tough: 2, seats: 0, can: ['grab'], color: '#d8cfa8', parts: [
+    P5('box', 'body', [0, 0, 0], [1, 1, 0.03]), P5('box', 'other', [0, 0.5, 0], [1, 0.03, 0.05]), P5('box', 'other', [0, -0.5, 0], [1, 0.03, 0.05]), P5('box', 'other', [0.5, 0, 0], [0.03, 1, 0.05]), P5('box', 'other', [-0.5, 0, 0], [0.03, 1, 0.05])] },
   'fighter jet': { alive: false, moves: 'fly', length: 19, speed: 300, tough: 4, seats: 1, can: ['shoot', 'carry'], color: '#8a94a6', parts: [
     P5('cyl', 'body', [0, 0, 0], [0.85, 0.8, 7.2]), P5('cone', 'head', [0, 0, -9], [0.8, 0.72, 1.8]), P5('ell', 'seat', [0, 0.78, -4], [0.5, 0.48, 1.7]),
     P5('wedge', 'wingL', [-3.7, -0.1, 1.4], [3.3, 0.12, 2.3]), P5('wedge', 'wingR', [3.7, -0.1, 1.4], [3.3, 0.12, 2.3]), P5('wedge', 'fin', [-2, 0, 6.7], [1.5, 0.1, 1]), P5('wedge', 'fin', [2, 0, 6.7], [1.5, 0.1, 1]),
@@ -22016,7 +22033,7 @@ const CJ_KIT = {
     P5('cyl', 'other', [0, 5.6, -0.5], [0.2, 0.2, 4.8], 1.5708), P5('box', 'sail', [0, 6.6, -0.75], [4.6, 3, 0.07]), P5('cyl', 'other', [0, 9.7, -0.6], [0.1, 0.1, 4.7], 0, 1.5708), P5('box', 'seat', [0, 1.5, 6.5], [1, 0.3, 1.2]),
     P5('box', 'fin', [-3.2, 0.2, -3], [1.6, 0.05, 0.14]), P5('box', 'fin', [3.2, 0.2, -3], [1.6, 0.05, 0.14]), P5('box', 'fin', [-3.2, 0.2, 0.5], [1.6, 0.05, 0.14]), P5('box', 'fin', [3.2, 0.2, 0.5], [1.6, 0.05, 0.14]), P5('box', 'fin', [-3.2, 0.2, 4], [1.6, 0.05, 0.14]), P5('box', 'fin', [3.2, 0.2, 4], [1.6, 0.05, 0.14])] },
 };
-const CJ_ALIAS = { jet: 'fighter jet', fighter: 'fighter jet', plane: 'fighter jet', 'jet fighter': 'fighter jet', airplane: 'fighter jet', aeroplane: 'fighter jet', warplane: 'fighter jet', 'f16': 'fighter jet', 'f-16': 'fighter jet', chopper: 'helicopter', boat: 'ship', galley: 'ship', trireme: 'ship', warship: 'ship' };
+const CJ_ALIAS = { 'stone wall': 'wall', rampart: 'wall', barrier: 'wall', 'wooden bridge': 'bridge', 'stone bridge': 'bridge', 'watch tower': 'tower', watchtower: 'tower', 'stone tower': 'tower', buckler: 'shield', 'spear of fire': 'spear', 'fire spear': 'spear', 'flaming spear': 'spear', javelin: 'spear', lance: 'spear', 'fishing net': 'net', jet: 'fighter jet', fighter: 'fighter jet', plane: 'fighter jet', 'jet fighter': 'fighter jet', airplane: 'fighter jet', aeroplane: 'fighter jet', warplane: 'fighter jet', 'f16': 'fighter jet', 'f-16': 'fighter jet', chopper: 'helicopter', boat: 'ship', galley: 'ship', trireme: 'ship', warship: 'ship' };
 const CJ_BEAST = { dragon: ['fly', 70, 8, ['burn', 'carry']], horse: ['walk', 18, 3, ['carry', 'ram']], wolf: ['walk', 16, 3, ['ram']], bear: ['walk', 12, 6, ['ram']], deer: ['walk', 20, 2, ['carry']], whale: ['swim', 12, 9, ['carry', 'ram']], dolphin: ['swim', 16, 2, ['carry']], snake: ['walk', 6, 2, ['grab']] };
 function conjKit(w) {
   const k = CJ_KIT[w] || CJ_KIT[CJ_ALIAS[w]]; if (k) return conjClean(k, w);
@@ -22082,13 +22099,67 @@ function conjBeside(T, slot) {
   const c = Math.cos(-T.yaw), s = Math.sin(-T.yaw), dx = p.pos.x - T.pos.x, dy = p.pos.y + 1 - T.pos.y, dz = p.pos.z - T.pos.z, lx = (dx * c + dz * s) / T.S, lz = (-dx * s + dz * c) / T.S;
   for (let i = 0; i < T.N; i++) { T.from[i * 3] = lx + rnd(0.6); T.from[i * 3 + 1] = dy / T.S + rnd(0.6); T.from[i * 3 + 2] = lz + rnd(0.6); }
 }
+// set where he looks: a little ahead, on the ground, its length across his way (a bridge runs on ahead from his feet, level with them)
+function conjPlace(T) {
+  const p = player, f = conjFwd(), L = T.def.length * T.S, deck = /bridge/.test(T.def.name), d = deck ? L * 0.5 + 1.5 : Math.max(4, Math.min(L, 12) * 0.5) + 6;
+  T.pos.set(p.pos.x + f[0] * d, 0, p.pos.z + f[1] * d); T.yaw = Math.atan2(-f[0], -f[1]);
+  T.pos.y = deck ? Math.max(groundAt(p.pos.x, p.pos.z, p.pos.y + 2), WATER) - 0.05 : Math.max(terrainAt(T.pos.x, T.pos.z), WATER - 0.5); T.vel.set(0, 0, 0); T.t = 0; T.goal = T.pos.clone(); T.mode = 'stay';
+  const c = Math.cos(-T.yaw), s = Math.sin(-T.yaw), dx = p.pos.x - T.pos.x, dy = p.pos.y + 1 - T.pos.y, dz = p.pos.z - T.pos.z, lx = (dx * c + dz * s) / T.S, lz = (-dx * s + dz * c) / T.S;
+  for (let i = 0; i < T.N; i++) { T.from[i * 3] = lx + rnd(0.6); T.from[i * 3 + 1] = dy / T.S + rnd(0.6); T.from[i * 3 + 2] = lz + rnd(0.6); }
+}
+// in his hand (or, on the wing, under him): the shield on the left, anything else on the right; told to attack, it is thrown
+function conjHold(T, dt) {
+  const p = player, man = p.form === 'human', yaw = man ? human.group.rotation.y : p.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), side = T.def.can.includes('shield') ? -1 : 1, P = man ? human.group.position : p.pos;
+  if (T.coolT > time) { T.pos.set(P.x, P.y - 400, P.z); return; }   // (thrown: it comes back to his hand in a moment)
+  T.pos.set(P.x + rx * side * (man ? 0.5 : 1.2) + fx * 0.3, P.y + (man ? 1.1 * MAN_SCALE : -0.9), P.z + rz * side * (man ? 0.5 : 1.2) + fz * 0.3); T.yaw = yaw; T.pitch = side > 0 && T.def.can.includes('shoot') ? 0 : 0; T.vel.set(0, 0, 0);
+  if (T.mode !== 'attack' || T.def.can.includes('shield')) { T.mode = 'follow'; return; }   // (a shield is kept, not thrown)
+  T.mode = 'follow'; const F = conjFoe(T, 180); if (!F) { toast('NOTHING TO THROW IT AT'); return; }
+  const n = 20; for (let i = 0; i <= n; i++) { const u = i / n; emit(lerp(T.pos.x, F.x, u), lerp(T.pos.y, F.y, u) + Math.sin(u * Math.PI) * 6, lerp(T.pos.z, F.z, u), rnd(0.4), rnd(0.4), rnd(0.4), 0.5 + u * 0.4, T.def.can.includes('grab') ? [1.4, 1.35, 1.1] : [3, 1.4, 0.4], 0, 1.2); }
+  if (T.def.can.includes('grab')) { F.hold?.(6); F.hurt(1); toast('CAUGHT IN THE NET'); } else { F.hurt(cjDmg(6)); shock(F.x, F.y, F.z, 0xffb050, 10, 0.5); }
+  T.coolT = time + (T.def.can.includes('grab') ? 6 : 2.2);
+}
+// what he set down can be stood on, and nothing goes through it (his, and others'): a box for each part of it, once it has come together
+function conjSolids() {
+  for (const T of CONJ.list) { if (T.def.moves !== 'still' || T.boxes || T.mode === 'leave' || T.t < 1) continue;
+    T.boxes = []; for (const q of T.def.parts) { const S = T.S, [ox, oz] = rotXZ(q.c[0] * S, q.c[2] * S, T.yaw), th = T.yaw + (q.yaw || 0), hw = q.s[0] * S, hd = q.s[2] * S; if (hw < 0.25 && hd < 0.25) continue;
+      const b = { x: T.pos.x + ox, z: T.pos.z + oz, c: Math.cos(th), s: Math.sin(th), hw, hd, y0: T.pos.y + (q.c[1] - q.s[1]) * S, y1: T.pos.y + (q.c[1] + q.s[1]) * S, what: 'the ' + cjName(T.def).toLowerCase(), cj: T }; T.boxes.push(b); ROCKS.boxes.push(b); } }
+  if (ROCKS.boxes.some(b => b.cj && (b.cj.mode === 'leave' || !CONJ.list.includes(b.cj)))) ROCKS.boxes = ROCKS.boxes.filter(b => !b.cj || b.cj.mode !== 'leave' && CONJ.list.includes(b.cj));
+}
+// a shield on his arm takes half of what comes at him
+const cjGuard = () => CONJ.list.some(T => T.mine && T.def.moves === 'held' && T.def.can.includes('shield') && T.mode !== 'leave' && T.t >= 1) ? 0.5 : 1;
+// in a fight (a match), the others in it are there to be fought: his things go for them, and what theirs do to him is reckoned on his own screen
+FOES.push(() => { if (MATCH.phase !== 'live' || !MATCH.me.alive || !NET.on) return []; const a = [], me = netMe();
+  for (const P of NET.peers.values()) { if (!P.s || !P.pos || P.realm !== me || (P.ma || '') !== MATCH.id || MATCH.roster.get(P.id)?.alive === false) continue;
+    a.push({ x: P.pos.x, y: P.pos.y, z: P.pos.z, r: 2, tag: 'player', pid: P.id, live: () => MATCH.phase === 'live' && (P.ma || '') === MATCH.id && MATCH.roster.get(P.id)?.alive !== false, hurt: () => {} }); }
+  return a; });
+function conjMatchHits(dt) {
+  if (MATCH.phase !== 'live' || !MATCH.me.alive || !MATCH.me.in) return; const p = player.pos;
+  if (MATCH.cjH?.id !== MATCH.id) MATCH.cjH = { id: MATCH.id, n: 0 };
+  for (const T of CONJ.list) { if (T.mine || T.aimAt !== NET.id || T.mode === 'leave') continue; const O = NET.peers.get(T.owner); if (!O || (O.ma || '') !== MATCH.id) continue;
+    const reach = T.def.can.includes('shoot') ? 70 : T.def.length * T.S * 0.6 + 4, d = Math.hypot(T.pos.x - p.x, T.pos.y - p.y, T.pos.z - p.z); if (d > reach) { T.hitAcc = 0; continue; }
+    if ((T.hitAcc = (T.hitAcc || 0) + dt * cjGuard()) < 1.2) continue; T.hitAcc = 0; MATCH.cjH.n++; shock(p.x, p.y, p.z, 0xffb060, 14, 0.5, true); camShake = Math.max(camShake, 0.6);
+    if (MATCH.cjH.n >= 3) { MATCH.cjH.n = 0; matchOut(`${T.nm}’s ${cjName(T.def).toLowerCase()}`, T.owner); } else toast(`${T.nm}’S ${cjName(T.def)} HITS YOU · ${3 - MATCH.cjH.n} MORE AND YOU ARE OUT`); }
+}
+// what he does to the weather, the sky and the ground is seen by those near him too (and hurts no one but what is there to fight)
+function cwSay(kind, x, z) { if (NET.on && NET.ch) try { NET.ch.send({ type: 'broadcast', event: 'cw', payload: { i: NET.id, k: kind, x: Math.round(x), z: Math.round(z), n: heroName } }); } catch {} }
+function cwHeard(m) {
+  if (!m || typeof m.k !== 'string' || !Number.isFinite(m.x + m.z) || m.i === NET.id || realm !== 'over' || PL.on || COSMOS.on) return; const P = NET.peers.get(m.i); if (!P || flood(P)) return;
+  const d = Math.hypot(player.pos.x - m.x, player.pos.z - m.z), who = String(m.n || P.name || 'SOMEONE').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 16), k = m.k;
+  if (d > (k === 'night' || k === 'day' ? 3000 : 1600)) return;
+  if (k === 'night' || k === 'day') godTime(k); else if (k === 'quake') { if (d < 400) QUAKE.t = 2; } else if (k === 'wave') tsunami(m.x, m.z, 1.2);
+  else if (k === 'bloom') { FLOWERS.bloom.push({ x: m.x, z: m.z, r: 30, col: null, until: time + 900 }); if (FLOWERS.bloom.length > 6) FLOWERS.bloom.shift(); grassRetile(m.x, m.z, 40); }
+  else if (k === 'fire') strike(m.x, Math.max(groundAt(m.x, m.z), WATER), m.z, 0.7);
+  else if (WX_NAMES[k] || k === 'calm' || k === 'thunder') WX.god.push({ x: m.x, z: m.z, r: 1500, kind: k, t0: time, until: time + 240 });
+  else return;
+  toast(`${who} ${({ night: 'BRINGS THE NIGHT', day: 'BRINGS THE DAY', quake: 'SHAKES THE GROUND', wave: 'SENDS THE SEA', bloom: 'MAKES THE FLOWERS OPEN', fire: 'SETS THE COUNTRY ALIGHT', calm: 'CLEARS THE SKY' })[k] || 'CHANGES THE WEATHER'}`);
+}
 function conjSpawn(def, o = {}) {
   const mine = !o.owner, N = o.n || (mine ? CJ_N : CJ_THEIRS), air = def.moves === 'fly' || def.moves === 'hover', L = def.length, S = clamp(L, air ? 5 : 1, 60) / L;
   const T = { id: o.id || ++CONJ.seq, owner: o.owner || '', key: '', mine, def, N, tgt: new Float32Array(N * 3), piv: new Float32Array(N * 3), from: new Float32Array(N * 3), role: new Uint8Array(N), ax: new Uint8Array(N), hot: new Uint8Array(N), seed: new Float32Array(N),
     col: new THREE.Color(o.col || PATRONS[PATRON.id]?.[0] || '#ffb060'), nm: String(o.name || heroName).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'ICARUS', seat: [0, 0, 0],
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), to: new THREE.Vector3(), yaw: 0, yawTo: 0, pitch: 0, bank: 0, t: 0, out: 0, ph: 0, walk: 0, spin: 0, mode: 'follow', was: 'follow', watch: false, goal: null, foe: null, hitT: 0, born: time, seen: time, rider: 0, air, S, size: 0.2, off: -1 };
   conjCloud(T); T.size = clamp(L * S * 0.052 * Math.sqrt(330 / T.N), 0.07, 2.4);
-  if (mine) conjBeside(T, CONJ.list.filter(x => x.mine && x.mode !== 'leave').length);
+  if (mine) { if (def.moves === 'still') conjPlace(T); else conjBeside(T, CONJ.list.filter(x => x.mine && x.mode !== 'leave' && x.def.moves !== 'still' && x.def.moves !== 'held').length); }
   conjMesh(); CONJ.list.push(T); CONJ.dirty = true; return T;
 }
 function conjLeave(T) { if (!T || T.mode === 'leave') return; if (CONJ.mount === T) conjDown(true); T.mode = 'leave'; T.out = Math.max(T.out, 0.001); if (T.mine) NET.lastSent = null; }
@@ -22157,7 +22228,7 @@ function conjHear(low, words, text) {
     const v = /\b(go away|be ?gone|dismiss(ed)?|vanish|disappear|that'?s enough|unmake|send (it|them|him|her) away)\b/.test(low) || named.length && /\bleave\b/.test(low) ? 'leave'
       : /\b(put|set|let) me (down|off)\b|\bget off\b|\bdismount\b|\bdrop me\b/.test(low) ? 'down'
       : /\b(carry|lift) me\b(?! (to|there|home|back)\b)|\blet me (ride|on|in)\b|\bpick me up\b|\bi(?:'ll| will)? ride\b|\bget on\b|\bclimb (on|in|aboard)\b|\bmount( up)?$/.test(low) ? 'carry'
-      : /\b(attack|kill|destroy|shoot|fire at|burn (it|them|him|that)|get (it|him|them|that)|charge|strike)\b/.test(low) || named.length && /\bfight\b/.test(low) ? 'attack'
+      : /\b(attack|kill|destroy|shoot|fire at|burn (it|them|him|that)|get (it|him|them|that)|charge|strike|throw|hurl|cast)\b/.test(low) || named.length && /\bfight\b/.test(low) ? 'attack'
       : /\b(guard|protect|defend|watch over)\b/.test(low) ? 'guard'
       : named.length && /\bgo (there|over there|to that|to where)\b/.test(low) || /\bsend (it|them|him|her) there\b|^scout( ahead)?$/.test(low) ? 'go'
       : /^(stay|wait|stay (here|there|put)|wait (here|there)|hold)$/.test(low) || named.length && /\b(stay|wait|hold)\b/.test(low) ? 'stay'
@@ -22193,6 +22264,8 @@ function conjShots(dt) {
 }
 // one of his own, for a frame: where it wants to be, and getting there the way such a thing gets about
 function conjMind(T, dt, slot) {
+  if (T.def.moves === 'still') { T.vel.set(0, 0, 0); return; }   // (it stands where it was set)
+  if (T.def.moves === 'held') return conjHold(T, dt);
   const p = player, P = p.pos, def = T.def, f = conjFwd(), fx = f[0], fz = f[1], L = def.length * T.S;
   const pv = p.form === 'phoenix' ? _sa.copy(dir3).multiplyScalar(p.speed) : _sa.copy(p.vel), psp = pv.length();
   let gx, gy, gz, with_ = false;
@@ -22280,7 +22353,7 @@ function conjDraw(dt) {
 // ── told to the others. The recipe once, as a thing is made (and again to whoever asks: someone who came later); where each
 //    thing is, in his own word of where he is (see netSend: cj). What comes from another player is cleaned like anything else.
 const conjMoving = () => CONJ.list.some(T => T.mine && T.mode !== 'leave' && T.vel.lengthSq() > 1);
-function conjNet() { let a; for (const T of CONJ.list) if (T.mine && T.mode !== 'leave') (a ||= []).push([T.id, Math.round(T.pos.x * 10) / 10, Math.round(T.pos.y * 10) / 10, Math.round(T.pos.z * 10) / 10, Math.round(T.yaw * 100) / 100, T === CONJ.mount ? 1 : 0]); return a; }
+function conjNet() { let a; for (const T of CONJ.list) if (T.mine && T.mode !== 'leave') (a ||= []).push([T.id, Math.round(T.pos.x * 10) / 10, Math.round(T.pos.y * 10) / 10, Math.round(T.pos.z * 10) / 10, Math.round(T.yaw * 100) / 100, T === CONJ.mount ? 1 : 0, T.mode === 'attack' && T.foe?.pid ? T.foe.pid : 0]); return a; }   // (the last: whom it is going for, in a fight)
 function conjTell(T, to) { if (!to) NET.lastSent = null;   // (and where it is goes out with his next word of where he is, at once)
   if (NET.on && NET.ch) try { NET.ch.send({ type: 'broadcast', event: 'cj', payload: { i: NET.id, id: T.id, d: T.def, c: '#' + T.col.getHexString(), n: heroName, to } }); } catch {} }
 function conjHeard(m) {
@@ -22299,7 +22372,7 @@ function conjPeers(dt) {
         if ((x - P0.x) ** 2 + (z - P0.z) ** 2 > 3500 * 3500 || CONJ.list.filter(T => !T.mine).length >= 8) continue;
         T = conjSpawn(D.d, { owner: pid, id, col: D.c, name: D.n }); T.key = key; T.pos.set(x, y, z); T.to.set(x, y, z); T.yaw = T.yawTo = +e[4] || 0; T.t = 0; for (let i = 0; i < T.N * 3; i++) T.from[i] = rnd(0.5); }
       if (T.to.x !== x || T.to.y !== y || T.to.z !== z) { T.vel.set(x - T.to.x, y - T.to.y, z - T.to.z).divideScalar(clamp(time - T.seen, 0.16, 2)); T.seen = time; T.to.set(x, y, z); }
-      T.yawTo = +e[4] || 0; T.rider = e[5] ? 1 : 0; } }
+      T.yawTo = +e[4] || 0; T.rider = e[5] ? 1 : 0; T.aimAt = typeof e[6] === 'string' ? e[6] : 0; } }
   for (const T of CONJ.list) { if (T.mine || T.mode === 'leave' || T.monster) continue;
     if (!seen.has(T.key)) { if (time - T.seen > 2.5) conjLeave(T); continue; }
     const k = damp(6, dt), ahead = Math.min(1.2, time - T.seen); if (ahead > 1) T.vel.multiplyScalar(1 - damp(2, dt));
@@ -22327,11 +22400,12 @@ function conjHappen(h) {
   else if (kind === 'quake') { QUAKE.t = 2.6; for (let i = 0; i < 120; i++) { const a = Math.random() * 6.283, d = Math.random() * 30, x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; emit(x, groundAt(x, z) + 0.2, z, rnd(2), 1 + Math.random() * 4, rnd(2), 0.8 + Math.random(), pick(ASH), -8, 0.5); }
     cjHurtNear(P.x, P.z, 70, 2); audio.sfx.thud?.(); toast('THE GROUND HEAVES BECAUSE YOU WANT IT TO'); }
   else if (kind === 'wave') { let best = null; for (let a = 0; a < 6.28 && !best; a += 0.52) for (const d of [60, 140, 260, 420]) { const x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; if (terrainAt(x, z) < WATER - 3) { best = [x, z]; break; } }
-    if (!best) { p.flame += h[2]; toast('THERE IS NO SEA NEAR ENOUGH TO RAISE'); return; } tsunami(best[0], best[1], 1.2); cjHurtNear(best[0], best[1], 90, 2); toast('YOU SEND THE SEA'); }
+    if (!best) { p.flame += h[2]; toast('THERE IS NO SEA NEAR ENOUGH TO RAISE'); return; } tsunami(best[0], best[1], 1.2); CONJ.cwX = best[0]; CONJ.cwZ = best[1]; cjHurtNear(best[0], best[1], 90, 2); toast('YOU SEND THE SEA'); }
   else if (kind === 'bloom') { FLOWERS.bloom.push({ x: P.x, z: P.z, r: 30, col: PATRONS[PATRON.id] ? col3(PATRONS[PATRON.id][0]) : null, until: time + 900 }); if (FLOWERS.bloom.length > 6) FLOWERS.bloom.shift(); for (const k of [...FLOWERS.burnt.keys()]) FLOWERS.burnt.delete(k); grassRetile(P.x, P.z, 40);
     for (let i = 0; i < 160; i++) { const a = Math.random() * 6.283, d = Math.random() * 26, x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; emit(x, groundAt(x, z) + 0.4, z, rnd(1), 1 + Math.random() * 3, rnd(1), 2 + Math.random(), pick(FLOWER_COLS), 0.3, 0.4); } toast('FLOWERS OPEN ROUND YOU'); }
-  else if (kind === 'fire') { const g = gazePoint(), x = g ? g.x : P.x, z = g ? g.z : P.z; if (!igniteNear(x, z, 34, true)) scorchFlowers(x, z, 12); strike(x, Math.max(groundAt(x, z), WATER), z, 0.7); cjHurtNear(x, z, 16, cjDmg(3)); toast('IT BURNS'); }
+  else if (kind === 'fire') { const g = gazePoint(), x = g ? g.x : P.x, z = g ? g.z : P.z; CONJ.cwX = x; CONJ.cwZ = z; if (!igniteNear(x, z, 34, true)) scorchFlowers(x, z, 12); strike(x, Math.max(groundAt(x, z), WATER), z, 0.7); cjHurtNear(x, z, 16, cjDmg(3)); toast('IT BURNS'); }
   else { WX.god.push({ x: P.x, z: P.z, r: 1500, kind, t0: time, until: time + 240 }); if (kind === 'thunder') { const a = Math.random() * 6.28; strike(P.x + Math.cos(a) * 40, P.y, P.z + Math.sin(a) * 40, 1); } toast(kind === 'calm' ? 'YOU CLEAR THE SKY' : `YOU BRING ${WX_NAMES[kind] || kind.toUpperCase()}`); }
+  cwSay(kind, CONJ.cwX ?? P.x, CONJ.cwZ ?? P.z); CONJ.cwX = CONJ.cwZ = undefined;
   witness(kind === 'night' || kind === 'day' ? `turned the sky to ${kind} with a word` : kind === 'quake' ? 'shook the ground because he wanted to' : kind === 'wave' ? 'raised the sea' : kind === 'bloom' ? 'opened a field of flowers round his own feet' : kind === 'fire' ? 'set the country burning with a look' : kind === 'calm' ? 'cleared the sky with a word' : `brought ${(WX_NAMES[kind] || kind).toLowerCase()} down`);
 }
 // his god's own: [its word, what it is called, its share of his fire, how long before it can be used again]
@@ -22374,6 +22448,7 @@ function updateConj(dt) {
   if (C.madT > time && (C.madTick -= dt) <= 0) { C.madTick = 1; cjHurtNear(p.pos.x, p.pos.z, 70, 1); }   // (Dionysus's madness: they tear at each other)
   if (NET.on && NET.peers.size) conjPeers(dt);
   updateMon(dt); updateZom(dt);
+  if (C.list.length || ROCKS.boxes.length) conjSolids(); if (C.list.length) conjMatchHits(dt);
   if (!C.list.length) { if (C.mesh && C.mesh.visible) { C.mesh.visible = false; C.mesh.count = 0; } return; }
   const playing = state === 'play' || state === 'talk' || state === 'photo' || state === 'map';
   let slot = 0, newest = null;
@@ -22412,7 +22487,7 @@ const TALOS_DEF = { name: 'talos', make: 1, alive: true, moves: 'walk', length: 
 const MON = { list: [], rocks: [], pool: [], el: null, sendT: 0, backT: 0, seq: 0, hitFrom: new Map(), dull: 0, toldNail: false };
 const MON_G = 20;
 FOES.push(() => { const a = []; for (const M of MON.list) if (M.hp > 0) { const P = M.T.pos, s = Math.sin(M.T.yaw), c = Math.cos(M.T.yaw);
-    a.push({ x: P.x, y: P.y + 17, z: P.z, r: 5, tag: 'body', live: () => M.hp > 0, hurt: n => monHurt(M, n * 0.08, 'body') });
+    a.push({ x: P.x, y: P.y + 17, z: P.z, r: 5, tag: 'body', live: () => M.hp > 0, hurt: n => monHurt(M, n * 0.08, 'body'), hold: s => { M.holdT = time + s * 0.5; } });
     a.push({ x: P.x + c * 2.7 + s * 2.3, y: P.y + 2.1, z: P.z - s * 2.7 + c * 2.3, r: 1.6, tag: 'nail', live: () => M.hp > 0, hurt: n => monHurt(M, n, 'nail') }); }
   return a; });
 // whose screen runs it: of the players near it, the one whose id sorts first (alone, or out of touch: his own)
@@ -22445,12 +22520,13 @@ function monRocks(dt) {
     r.m.position.set(r.x, r.y, r.z); r.m.rotation.x += dt * 2.3; r.m.rotation.z += dt * 1.7; if (Math.random() < 0.6) emit(r.x + rnd(1), r.y + rnd(1), r.z + rnd(1), rnd(1), rnd(1), rnd(1), 0.5, pick(ASH), 0, 1.3);
     let done = r.age > 9 || r.y < Math.max(terrainAt(r.x, r.z), WATER) - 1;
     if (!done && state === 'play' && !p.cine && (p.pos.x - r.x) ** 2 + (p.pos.y + 1 - r.y) ** 2 + (p.pos.z - r.z) ** 2 < (p.form === 'phoenix' ? 9 : 4.5) ** 2 && !(CONJ.wardT > time)) {   // (it hits him: a share of his fire, and he is knocked about; with nothing left, it kills him)
-      done = true; camShake = Math.max(camShake, 0.8); p.flame -= 0.34; p.stagger = 0.7; if (p.form === 'phoenix') p.bank += (Math.random() < 0.5 ? -1 : 1) * 0.9; audio.sfx.thud?.(); toast('A ROCK FROM TALOS'); if (p.flame <= 0.02) { p.flame = 0; die('hit'); } }
+      done = true; camShake = Math.max(camShake, 0.8); p.flame -= 0.34 * cjGuard(); p.stagger = 0.7; if (p.form === 'phoenix') p.bank += (Math.random() < 0.5 ? -1 : 1) * 0.9; audio.sfx.thud?.(); toast('A ROCK FROM TALOS'); if (p.flame <= 0.02) { p.flame = 0; die('hit'); } }
     if (!done) for (const T of CONJ.list) if (T.mine && T.mode !== 'leave' && T !== CONJ.mount && (T.pos.x - r.x) ** 2 + (T.pos.y - r.y) ** 2 + (T.pos.z - r.z) ** 2 < (4 + T.def.length * T.S * 0.3) ** 2) { done = true; toast(`A ROCK TAKES THE ${cjName(T.def)}`); conjLeave(T); break; }
     if (done) { burst(r.x, r.y, r.z, 26, 11, 0.7); if (r.m) { scene.remove(r.m); MON.pool.push(r.m); } R.splice(i, 1); } }
 }
 // him, for a frame, on the screen that runs him: walking his beat; or turned to whoever is near, and throwing
 function monThink(M, dt) {
+  if (M.holdT > time) return;   // (caught in a net: he stands)
   const T = M.T, P = T.pos, p = player; let tx = 0, ty = 0, tz = 0, tvx = 0, tvy = 0, tvz = 0, td = 650 * 650, who = '';
   const see = (id, q, v) => { const d = (q.x - P.x) ** 2 + (q.z - P.z) ** 2; if (d < td) { td = d; who = id; tx = q.x; ty = q.y; tz = q.z; tvx = v.x; tvy = v.y; tvz = v.z; } };
   if (state === 'play' && !p.shade) see(NET.id || 'me', p.pos, p.form === 'phoenix' ? _sa.copy(dir3).multiplyScalar(p.speed) : p.vel);
@@ -22487,7 +22563,7 @@ function updateMon(dt) {
   if (M.hp > 0) { M.host = monHost(M); if (M.host) monThink(M, dt); else monFollow(M, dt);
     // his bronze, hot: what closes with his body melts on it (down at his ankle nothing is burnt), and he himself is burnt there
     for (const Q of CONJ.list) if (Q.mine && Q.mode !== 'leave' && Q !== CONJ.mount && (Q.pos.x - P.x) ** 2 + (Q.pos.z - P.z) ** 2 < 11 * 11 && Q.pos.y > P.y + 8 && Q.pos.y < P.y + 32) { Q.heatT = (Q.heatT || 0) + dt; if (Math.random() < 0.3) emit(Q.pos.x + rnd(1), Q.pos.y + rnd(1), Q.pos.z + rnd(1), rnd(2), 2 + Math.random() * 3, rnd(2), 0.5, pick(EMBER), 2, 1.2); if (Q.heatT > 2.4) { toast(`THE ${cjName(Q.def)} MELTS ON HIS BRONZE`); conjLeave(Q); } }
-    if (state === 'play' && !(CONJ.wardT > time) && (p.pos.x - P.x) ** 2 + (p.pos.z - P.z) ** 2 < 10 * 10 && p.pos.y > P.y + 6 && p.pos.y < P.y + 33) { p.flame -= 0.3 * dt; if (!(time - (MON.hotT ?? -9) < 3)) { MON.hotT = time; toast('HIS BRONZE BURNS'); } if (p.flame <= 0.02) { p.flame = 0; die('hit'); } }
+    if (state === 'play' && !(CONJ.wardT > time) && (p.pos.x - P.x) ** 2 + (p.pos.z - P.z) ** 2 < 10 * 10 && p.pos.y > P.y + 6 && p.pos.y < P.y + 33) { p.flame -= 0.3 * dt * cjGuard(); if (!(time - (MON.hotT ?? -9) < 3)) { MON.hotT = time; toast('HIS BRONZE BURNS'); } if (p.flame <= 0.02) { p.flame = 0; die('hit'); } }
     if (M.host && NET.on && NET.ch && (MON.sendT -= dt) <= 0) { MON.sendT = 0.3; const r1 = q => Math.round(q * 10) / 10; try { NET.ch.send({ type: 'broadcast', event: 'mn', payload: { i: NET.id, k: M.kind, p: [r1(P.x), r1(P.y), r1(P.z)], y: Math.round(T.yaw * 100) / 100, hp: r1(M.hp), r: MON.rocks.slice(-6).map(r => [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.vx), r1(r.vy), r1(r.vz), r1(r.age)]) } }); } catch {} } }
   monRocks(dt);
   // his name and how much of him is left, over his head
@@ -22504,7 +22580,7 @@ function updateMon(dt) {
 //    screen is told to it (zh). They are the Underworld's dead (UD), brought up.
 const ZOM = { on: false, host: false, hostId: '', wave: 0, phase: '', t: 0, left: 0, list: [], fire: 100, x: 0, y: 0, z: 0, seq: 0, sendT: 0, seen: 0, kills: 0, el: null, spawnT: 0, away: 0, endT: -99 };
 const ZOM_WAVES = 10, ZOM_KINDS = ['skeleton', 'zombie', 'hound'], ZOM_CAP = TOUCH ? 22 : 36;
-FOES.push(() => ZOM.on ? ZOM.list.filter(u => u.rise >= 0.3 && u.hp > 0).map(u => ({ x: u.x, y: u.gy + 1.1, z: u.z, r: u.big ? 2.2 : 1.2, live: () => ZOM.list.includes(u) && u.hp > 0, hurt: n => zomHurt(u, n) })) : []);
+FOES.push(() => ZOM.on ? ZOM.list.filter(u => u.rise >= 0.3 && u.hp > 0).map(u => ({ x: u.x, y: u.gy + 1.1, z: u.z, r: u.big ? 2.2 : 1.2, live: () => ZOM.list.includes(u) && u.hp > 0, hurt: n => zomHurt(u, n), hold: s => { for (const v of ZOM.list) if ((v.x - u.x) ** 2 + (v.z - u.z) ** 2 < 36) v.holdT = time + s; } })) : []);
 function zomGone(u, loud) { const i = ZOM.list.indexOf(u); if (i < 0) return; ZOM.list.splice(i, 1);
   if (loud) { const y = u.gy + 1.1; for (let k = 0; k < 30; k++) emit(u.x + rnd(0.5), y + rnd(0.6), u.z + rnd(0.5), rnd(7), 2 + Math.random() * 7, rnd(7), 0.8 + Math.random() * 0.5, k % 3 ? [0.5, 0.52, 0.4] : pick(COLD), -14); }
   u.grp.scale.setScalar(1); udFree(u); }
@@ -22540,7 +22616,7 @@ function zomThink(u, dt, folk) {
   if (u.rise < 1) { u.rise = Math.min(1, u.rise + dt / K.rise); u.sp = 0; return; }
   let tx = ZOM.x, tz = ZOM.z, td = 34 * 34, own = false; for (const f of folk) { const d = (f[0] - u.x) ** 2 + (f[1] - u.z) ** 2; if (d < td) { td = d; tx = f[0]; tz = f[1]; own = true; } }
   const dx = tx - u.x, dz = tz - u.z, d = Math.hypot(dx, dz) || 1e-3, reach = own ? K.reach * (u.big ? 1.6 : 1) * 0.8 : 3.4; u.cd -= dt;
-  if (d > reach) { u.x += dx / d * sp * dt; u.z += dz / d * sp * dt; u.sp = sp; } else { u.sp = 0; if (!own && u.cd <= 0) { u.cd = K.cd; u.lunge = 0.4; ZOM.fire -= u.big ? 3 : 1; } }
+  if (u.holdT > time) u.sp = 0; else if (d > reach) { u.x += dx / d * sp * dt; u.z += dz / d * sp * dt; u.sp = sp; } else { u.sp = 0; if (!own && u.cd <= 0) { u.cd = K.cd; u.lunge = 0.4; ZOM.fire -= u.big ? 3 : 1; } }
   u.yaw = Math.atan2(-dx, -dz); u.gy = terrainAt(u.x, u.z);
 }
 function zomHeard(m) {   // (zs: from the screen that runs them)
@@ -22588,7 +22664,7 @@ function updateZom(dt) {
   for (const u of [...Z.list]) { udPose(u, u.sp > 0 ? clamp(u.sp / 4, 0.3, 1) : 0, dt); if (u.hp <= 0.01 || u.rise < 1) continue;
     const dx = p.pos.x - u.x, dz = p.pos.z - u.z, d = Math.hypot(dx, dz), K = UD_K[u.kind];
     if (state === 'play' && p.form === 'phoenix' && d < 3.2 + (u.big ? 1.5 : 0) && Math.abs(p.pos.y - u.gy - 1) < 4 && p.speed > 18) { zomHurt(u, 99); continue; }   // (the bird goes through it like a torch)
-    if (mine && d < K.reach * (u.big ? 1.6 : 1) && !(CONJ.wardT > time) && time > (Z.hurtT ?? 0)) { Z.hurtT = time + 0.45; u.lunge = 0.4; p.flame = Math.max(0, p.flame - K.hit * (u.big ? 2.2 : 1.2)); camShake = Math.max(camShake, 0.4); flash = Math.max(flash, 0.08); audio.sfx.thud?.();
+    if (mine && d < K.reach * (u.big ? 1.6 : 1) && !(CONJ.wardT > time) && time > (Z.hurtT ?? 0)) { Z.hurtT = time + 0.45; u.lunge = 0.4; p.flame = Math.max(0, p.flame - K.hit * (u.big ? 2.2 : 1.2) * cjGuard()); camShake = Math.max(camShake, 0.4); flash = Math.max(flash, 0.08); audio.sfx.thud?.();
       for (let i = 0; i < 10; i++) emit(p.pos.x + rnd(0.4), p.pos.y + 1.2 + rnd(0.5), p.pos.z + rnd(0.4), rnd(2), 1 + Math.random() * 2, rnd(2), 1, pick(ASH), 0.8); if (p.flame <= 0.02) { die('undead'); } } }
   if (!Z.el) { const el = Z.el = document.createElement('div'); el.className = 'mk wp'; el.innerHTML = '<b>*</b><span></span>'; el.style.display = 'none'; el.style.color = '#ffb060'; $('markers').appendChild(el); }
   { const n = Math.ceil(clamp(Z.fire / 100, 0, 1) * 10), d = Math.hypot(p.pos.x - Z.x, p.pos.z - Z.z); placeMarker(Z.el, Z.x, Z.y + 9, Z.z, state === 'play' && d < 2500, '*', `THE FIRE ${'#'.repeat(n)}${'-'.repeat(10 - n)} · ${Z.phase === 'rest' ? (Z.wave ? `WAVE ${Z.wave + 1} COMING` : 'THEY ARE COMING') : `WAVE ${Z.wave} · ${Z.list.length + Z.left} LEFT`}`, true); }
