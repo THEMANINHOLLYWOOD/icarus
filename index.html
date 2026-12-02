@@ -16890,6 +16890,9 @@ function grPlaces(cx, cz) {
 }
 // a word on reaching one: its name, its tag, what it is
 function grPlaceNames(dt) {
+  if (GRW_THERA) { const p = player.pos, T = GRW_THERA;   // (Thera: steam still rising off the water in the drowned caldera, two hundred years after it blew)
+    if (Math.abs(p.x - T.x) < 5000 && Math.abs(p.z - T.z) < 5000) { if (!GRS.vent) { let best = null, lo = 1e9; for (let r = 300; r <= 2200; r += 100) for (let a = 0; a < 24; a++) { const x = T.x + Math.cos(a * 0.2618) * r, z = T.z + Math.sin(a * 0.2618) * r, h = GRW.h(x, z); if (h < lo) { lo = h; best = [x, z]; } } if (best && GRW.fine(best[0] - 50, best[1] - 50, best[0] + 50, best[1] + 50)) GRS.vent = best; }
+      if (GRS.vent && Math.random() < dt * 14) { const [vx, vz] = GRS.vent, a = Math.random() * 6.283, d = Math.random() * 40; emit(vx + Math.cos(a) * d, WATER + 1, vz + Math.sin(a) * d, (Math.random() - 0.5) * 2, 3 + Math.random() * 4, (Math.random() - 0.5) * 2, 6 + Math.random() * 4, [0.9, 0.9, 0.92], 1.2, 9 + Math.random() * 10); } } }
   { const F = GRS.spots.get('ikaria'), p = player.pos;   // (at the edge where the boy fell, feathers come down round him out of the empty sky)
     if (F && Math.abs(p.x - F.x) < 320 && Math.abs(p.z - F.z) < 320 && Math.random() < dt * 9) { const a = Math.random() * 6.283, d = Math.random() * 90; emit(F.x + Math.cos(a) * d, F.y + 50 + Math.random() * 70, F.z + Math.sin(a) * d, (Math.random() - 0.5) * 1.2, -1.1, (Math.random() - 0.5) * 1.2, 9, [1.6, 1.55, 1.45], -0.05, 1.4); } }
   if ((GRS.t -= dt) > 0) return; GRS.t = 0.5; const p = player.pos;
