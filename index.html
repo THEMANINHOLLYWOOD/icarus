@@ -16894,7 +16894,9 @@ function grPlaceNames(dt) {
     if (F && Math.abs(p.x - F.x) < 320 && Math.abs(p.z - F.z) < 320 && Math.random() < dt * 9) { const a = Math.random() * 6.283, d = Math.random() * 90; emit(F.x + Math.cos(a) * d, F.y + 50 + Math.random() * 70, F.z + Math.sin(a) * d, (Math.random() - 0.5) * 1.2, -1.1, (Math.random() - 0.5) * 1.2, 9, [1.6, 1.55, 1.45], -0.05, 1.4); } }
   if ((GRS.t -= dt) > 0) return; GRS.t = 0.5; const p = player.pos;
   for (const [id, sp] of GRS.spots) { if (!sp || GRS.told.has(id)) continue; const K = GR_PLACES[id], d = Math.hypot(p.x - sp.x, p.z - sp.z); if (d > (sp.kind === 'citadel' && id === 'athens' ? 170 : 70) || p.y > sp.y + 160) continue;
-    GRS.told.add(id); toast(K[1] + ' · ' + K[4].toUpperCase() + ' (' + K[2] + ')'); break; }
+    GRS.told.add(id); const god = K[3], mine = god && PATRON.id === god;
+    toast(K[1] + ' · ' + K[4].toUpperCase() + ' (' + K[2] + ')' + (god ? ` · ${god.toUpperCase()} KEEPS THIS PLACE` : '') + (mine ? ' · YOUR OWN GOD\u2019S: YOUR FIRE IS WHOLE' : ''));   // (where each of the gods is at home on the map, as the doc has it)
+    if (mine) { player.flame = 1; shock(p.x, p.y + 1, p.z, new THREE.Color(PATRONS[god][0]).getHex(), 30, 0.9); } break; }
 }
 // A chapel you can walk into. Its door faces +z (turned by ry).
 function chapel(acc, rng, x, y, z, ry, grand = false) {
