@@ -4,7 +4,7 @@ async (page) => {
   await page.evaluate(() => { const I = window.__icarus; I.setStorm?.(0); I.setDay?.(0.36); });
   const ids = (process.env.IDS || 'phaistos,malia,psychro,idaean,ida,naxos,delos,kalymnos,ikaria').split(','), out = {};
   for (const id of ids) {
-    const r = await page.evaluate(async (id) => { const I = window.__icarus, S = I.GRW.site(id); if (!S) return { none: 1 };
+    const r = await page.evaluate(async (id) => { const I = window.__icarus, S = I.grSite ? I.grSite(id) : I.GRW.site(id); if (!S) return { none: 1 };
       await I.grwGo({ x: S.x, z: S.z }); for (let t = 0; t < 40 && !I.GRS.spots.get(id); t++) await new Promise(r => setTimeout(r, 250));
       const sp = I.GRS.spots.get(id); if (!sp) return { nospot: 1, has: I.GRS.spots.has(id) };
       await I.grwGo({ x: sp.x, z: sp.z }); await new Promise(r => setTimeout(r, 2500));
