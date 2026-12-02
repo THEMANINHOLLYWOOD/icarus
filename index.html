@@ -16726,6 +16726,7 @@ const GR_PLACES = {
   kythera:   ['shore', 'KYTHERA', 'MYTH', 'aphrodite', 'Where Aphrodite came ashore out of the foam'],
   lemnos:    ['forge', 'LEMNOS · THE FORGE', 'MYTH', 'hephaestus', 'Where Hephaestus fell when he was thrown out of heaven, and kept his forge'],
   rhodes:    ['sun', 'RHODES · THE SUN’S ISLAND', 'MYTH', 'helios', 'The island of Helios, father of Pasiphae: the sun that melts the wax'],
+  amnisos:   ['harbour', 'A-MI-NI-SO · AMNISOS', 'ARCH', 'poseidon', 'The harbour of Knossos, at the end of the paved road'],
   samos:     ['harbour', 'SAMOS', 'MYTH', 'hera', 'Ahead on the left, Ovid says, as the boy flew'],
   paros:     ['harbour', 'PAROS', 'MYTH', '', 'Behind on the left, as the boy flew'],
   levitha:   ['harbour', 'LEBINTHOS', 'MYTH', '', 'On the right, as the boy flew'],
@@ -16880,6 +16881,8 @@ function grPlaces(cx, cz) {
 }
 // a word on reaching one: its name, its tag, what it is
 function grPlaceNames(dt) {
+  { const F = GRS.spots.get('ikaria'), p = player.pos;   // (at the edge where the boy fell, feathers come down round him out of the empty sky)
+    if (F && Math.abs(p.x - F.x) < 320 && Math.abs(p.z - F.z) < 320 && Math.random() < dt * 9) { const a = Math.random() * 6.283, d = Math.random() * 90; emit(F.x + Math.cos(a) * d, F.y + 50 + Math.random() * 70, F.z + Math.sin(a) * d, (Math.random() - 0.5) * 1.2, -1.1, (Math.random() - 0.5) * 1.2, 9, [1.6, 1.55, 1.45], -0.05, 1.4); } }
   if ((GRS.t -= dt) > 0) return; GRS.t = 0.5; const p = player.pos;
   for (const [id, sp] of GRS.spots) { if (!sp || GRS.told.has(id)) continue; const K = GR_PLACES[id], d = Math.hypot(p.x - sp.x, p.z - sp.z); if (d > (sp.kind === 'citadel' && id === 'athens' ? 170 : 70) || p.y > sp.y + 160) continue;
     GRS.told.add(id); toast(K[1] + ' · ' + K[4].toUpperCase() + ' (' + K[2] + ')'); break; }
