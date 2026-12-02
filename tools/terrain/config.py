@@ -111,7 +111,8 @@ GRID_COARSE = 2                         # the stages are run on a grid this many
 # Pins: two sites asked to be this far apart in the game (along whatever line the fit leaves them on, or with
 # true_bearing=True on their real bearing). Soft: w is per square metre of miss (the whole sea, a few per cent off its
 # scale, weighs about 100 in the same units).
-PINS = []
+PINS = [dict(a='knossos', b='ikaria', metres=18500.0, w=400.0, true_bearing=True),   # (his crossing: four to five minutes)
+        dict(a='knossos', b='athens', metres=21000.0, w=200.0, true_bearing=True)]
 
 GRID_SEA_M = 2000.0                     # the fit's grid: spacing in real metres
 GRID_ISLAND_M = 500.0

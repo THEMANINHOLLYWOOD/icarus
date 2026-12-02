@@ -16760,8 +16760,8 @@ function grSpot(id, cur = '') {
   if (kind === 'peak' || kind === 'sun') look(400, 20, (x, z) => -h(x, z));
   else if (kind === 'citadel' && id === 'athens') look(260, 8, (x, z, r) => -h(x, z) + r * 0.02);
   else if (kind === 'cave') look(900, 25, (x, z, r) => { const y = h(x, z), s = slope(x, z); return wet(y) ? 1e9 : r * 0.05 + Math.abs(s - 10) * 3; });   // (a slope, not a cliff and not a flat)
-  else if (kind === 'fall') look(1600, 20, (x, z, r) => { const y = h(x, z); if (wet(y)) return 1e9; let sea = 1e9; for (let a = 0; a < 12; a++) for (const d of [25, 50, 90, 140]) if (wet(h(x + Math.cos(a * 0.5236) * d, z + Math.sin(a * 0.5236) * d))) { sea = Math.min(sea, d); break; }
-      return sea > 140 ? 1e9 : r * 0.015 + sea * 0.25 - Math.min(y - WATER, 320) * 1.2; });   // (the fall wants the highest edge over the sea near the place)
+  else if (kind === 'fall') look(800, 16, (x, z, r) => { const y = h(x, z); if (wet(y)) return 1e9; let sea = 1e9; for (let a = 0; a < 12; a++) for (const d of [25, 50, 90, 140]) if (wet(h(x + Math.cos(a * 0.5236) * d, z + Math.sin(a * 0.5236) * d))) { sea = Math.min(sea, d); break; }
+      return sea > 140 ? 1e9 : r * 0.05 + sea * 0.25 - Math.min(y - WATER, 320) * 1.2; });   // (and near where the map says he fell: the full-size cliff there)   // (the fall wants the highest edge over the sea near the place)
   else if (kind === 'gate' || kind === 'shore' || kind === 'harbour') look(1400, 20, (x, z, r) => { const y = h(x, z); if (wet(y)) return 1e9; let sea = 1e9; for (let a = 0; a < 12; a++) for (const d of [20, 45, 80]) if (wet(h(x + Math.cos(a * 0.5236) * d, z + Math.sin(a * 0.5236) * d))) { sea = Math.min(sea, d); break; }
       return r * 0.04 + sea + slope(x, z) * 0.6; });   // (at the shore)
   else look(900, 20, (x, z, r) => { const y = h(x, z); return wet(y) || y < WATER + 3 ? 1e9 : r * 0.06 + slope(x, z) * 4; });   // (level ground, near)

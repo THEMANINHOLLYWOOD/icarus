@@ -239,9 +239,9 @@ In the new world only (`?world=greece`), at Knossos. Tested without sound in a h
 
 ## The new world, all of Greece (2 December)
 
-`?world=greece` now opens the whole map (build greece-20261201-2123); the first slice is still there with `&gbuild=slice-20261201-1424`. Tested without sound in a hidden browser, desktop and phone size, by numbers and pictures. Nobody has flown it; not checked in Safari or on a real phone.
+`?world=greece` now opens the whole map (build greece-20261201-2223); the first slice is still there with `&gbuild=slice-20261201-1424`. Tested without sound in a hidden browser, desktop and phone size, by numbers and pictures. Nobody has flown it; not checked in Safari or on a real phone.
 
-- [ ] **The map:** 44.8 km square, from Crete in the south to Lemnos, Athos and Troy in the north. Knossos to Athens 19.7 km (about 5 minutes left alone), Athens to Olympus 7.3 km, Knossos to Ikaria 24.3 km (6.3 minutes: over the 4 to 5 asked for). The sea is 1:24, the land 1:30, Crete 1:10, the hero places full size.
+- [ ] **The map:** 44.8 km square, from Crete in the south to Lemnos, Athos and Troy in the north. Knossos to Ikaria 18.5 km on its real bearing (4.8 minutes left alone: inside the 4 to 5 asked for, now that the two crossings are pinned in the map's config), Knossos to Athens 21 km (5.5 minutes), Athens to Olympus 7.5 km; from the Acropolis Olympus's summit stands 20 degrees above the horizon. The sea is 1:24, the land 1:30, Crete 1:10, the hero places full size.
 - [ ] **Olympus** stands on Parnitha behind Athens, raised to 2,917 m, a ring of cloud at 1,770 m and the House of the Twelve on a level table at the top. Away from the mountain the sun takes you at the ring; over it you can climb on to the house (the warning comes 260 m above the summit).
 - [ ] **The stone Titans** stand where the war leaves them, some wading in the sea, and the country is burnt round those near land, and in three more places (north-west of Athens, east of Knossos, Naxos's west coast).
 - [ ] **New players see the war film first** (a minute; ESC or two taps skips it), then fly through its end into morning. Anyone can see it again with `&war` or `/war`. The Titan now comes in close, and Crete burns along the whole edge of the burnt country. Nothing else is on the screen during it, phone included.

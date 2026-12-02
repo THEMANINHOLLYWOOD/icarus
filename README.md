@@ -40,7 +40,7 @@ islands, the mainland with Athens and Olympus on Parnitha, Knossos built full si
 the opening war, the waves of the dead, Talos, and the way out to the worlds of the faiths (see PLAYTEST.md).
 
 - Its ground is height tiles under `world/greece/<build>/`, read by `world/greece.js`. The tiles are build
-  output and are not in git: `python3 tools/terrain/build.py greece` makes the whole map (about 23 minutes;
+  output and are not in git: `python3 tools/terrain/build.py greece` makes the whole map (about 16 to 23 minutes;
   `slice` makes only Crete and the sea to Ikaria, about three). Python 3.9 or later with
   `tools/terrain/requirements.txt`; the first run downloads about 350 MB of elevation into
   `~/.cache/icarus-terrain`. A build is used once `world/greece/latest.json` names it (`--keep-latest`
