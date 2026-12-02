@@ -208,6 +208,18 @@ Works in both worlds. Tested without sound in a hidden browser, by numbers and p
 - [ ] These are a first draft of the twelve: change any of them. Each was fired once against a stand-in enemy; none has been used in a real fight.
 - [ ] **Not done:** things that stay put (walls, bridges) and things you hold. Conjured things and these powers cannot hurt other players anywhere yet, matches included. Others do not see your weather.
 
+## Talos, the first monster (1 December)
+
+In the new world only (`?world=greece`), on the north shore of Crete by Amnisos, 5.6 km north-east of Knossos. Tested without sound in a hidden browser by numbers and pictures; the two-player path was fed by hand. Nobody has fought him.
+
+- [ ] **He is there:** a man of bronze thirty metres tall, written in blocks like the things you call up, walking a round beat by the shore. His name and how much of him is left hang over his head, and read on a phone.
+- [ ] **He throws rocks** at whoever comes within 650 m, in the air or on the ground, one every three or four seconds, at where you will be if you fly on as you are. Flying straight past him the test bird was hit by three rocks of four; circling or weaving, by none. A hit takes a third of your fire and knocks you about; with no fire left it kills you. A rock also takes out a thing you called up.
+- [ ] **His bronze burns:** close with his body and you lose fire; a thing of yours that stays against it melts in about two seconds. Down at his ankle nothing is burnt.
+- [ ] **The nail.** Blows on his body do almost nothing, and after a few the game says so. Say or type ATTACK THE NAIL (or THE ANKLE, THE HEEL): then every blow counts. A jet shooting at the nail brought him down in 27 seconds. Your god's powers aimed at his feet count too (Zeus's thunderbolt, Apollo's beam, a quake).
+- [ ] **When he falls** he comes apart upward, the ground shakes, your fire is made whole, and he is gone for ten minutes. Is 60 points of him too little, or too much?
+- [ ] **With friends:** one player's screen runs him for everyone near (whoever's id sorts first), and tells the others where he is, how hurt, and his rocks; a blow struck on another screen is sent to that one. Worth watching with two real players: does he stand in the same place for both, do both see the same rocks?
+- [ ] **Not done:** he does not throw his arm when he throws, wade out after you, or guard anything; there is no sound of his own; nothing is won but the fire and a count kept on your device.
+
 ## Devices (never tested on real hardware, so worth a look)
 - [ ] **Phone:** touch and tilt, the one ICARUS menu button, two fingers to blow wind.
 - [ ] **New, phone sharpness:** letters are drawn on the phone's own pixels (3x on most phones), so everything should look crisper. If it gets choppy, it drops back to 2x by itself.
