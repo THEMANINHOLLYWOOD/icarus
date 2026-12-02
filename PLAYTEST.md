@@ -220,6 +220,19 @@ In the new world only (`?world=greece`), on the north shore of Crete by Amnisos,
 - [ ] **With friends:** one player's screen runs him for everyone near (whoever's id sorts first), and tells the others where he is, how hurt, and his rocks; a blow struck on another screen is sent to that one. Worth watching with two real players: does he stand in the same place for both, do both see the same rocks?
 - [ ] **Not done:** he does not throw his arm when he throws, wade out after you, or guard anything; there is no sound of his own; nothing is won but the fire and a count kept on your device.
 
+## The waves of the dead (1 December)
+
+In the new world only (`?world=greece`), at Knossos. Tested without sound in a hidden browser by numbers and pictures, desktop and phone size; the two-player path was fed by hand. Nobody has played a round.
+
+- [ ] **Wake them:** within 600 m of Knossos say or type WAKE THE DEAD (or `/zombies`). Night falls, a fire is lit where the palace will stand, and the dead come up out of the ground round it.
+- [ ] **Ten waves,** each bigger and tougher: 10 of them, then 14, 18 and on up to 46; hounds from the third, big ones from the fifth. Seven seconds between waves, and some of your fire back.
+- [ ] **What they want:** whoever is on the ground within about 30 m; otherwise the fire. Each blow on the fire takes a point of its hundred. Let it go out and it is over; break the tenth wave and you have won. Flying off does not save the fire.
+- [ ] **Holding them off:** what you call up (GUARD ME sets it on anything that comes near; a bear and a wolf carried the test through two waves on their own), your god's gift, your own burst of fire (the nova), or the bird going through them low and fast.
+- [ ] **What they do to you:** on the ground they took a man who did nothing from full fire to dead in about eight seconds once they reached him. Dead, you wake by the fire at Knossos and the round goes on.
+- [ ] **Seeing them:** they are the Underworld's dead with a cold light of their own so they show at night. Are they clear enough at a distance, on a phone too?
+- [ ] **With friends:** the one who woke them runs them for everyone within 1.5 km; if that player leaves, the first in order of those left takes them on. Others see the same dead, the same fire, the same wave. Worth trying with two real players.
+- [ ] **Not done:** no walls or palace to fight among (Knossos is bare ground yet), no sound of their own, nothing won but a count kept on your device. `/zombies stop` ends a round you started.
+
 ## Devices (never tested on real hardware, so worth a look)
 - [ ] **Phone:** touch and tilt, the one ICARUS menu button, two fingers to blow wind.
 - [ ] **New, phone sharpness:** letters are drawn on the phone's own pixels (3x on most phones), so everything should look crisper. If it gets choppy, it drops back to 2x by itself.
