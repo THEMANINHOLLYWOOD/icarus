@@ -62,7 +62,9 @@ def furniture(d, w, h, ppm, title=None):
     if title: label(d, (12, 8), title, 14)
 
 
-def grid(path, tab, zones, sites, mos, title=''):
+def grid(path, tab, zones, sites, mos, title='', graticule=None):
+    """graticule: (thin lines every so many degrees, bold lines every so many); default 0.05 and GRATICULE_DEG."""
+    fine, bold = graticule or (0.05, C.GRATICULE_DEG)
     W, D = tab.W, tab.D
     ppm = 1600.0 / max(W, D)
     w, h = int(round(W * ppm)), int(round(D * ppm))
@@ -80,9 +82,9 @@ def grid(path, tab, zones, sites, mos, title=''):
     r = tab.fit.rect
     la0, lo0 = P.inverse(np.array([r[0], r[2]]), np.array([r[1], r[1]]))     # (the box's corners, to know which lines to draw)
     la1, lo1 = P.inverse(np.array([r[0], r[2]]), np.array([r[3], r[3]]))
-    lats = np.arange(np.floor(min(la0.min(), la1.min()) * 20) / 20, la1.max() + 0.05, 0.05)
-    lons = np.arange(np.floor(min(lo0.min(), lo1.min()) * 20) / 20, max(lo0.max(), lo1.max()) + 0.05, 0.05)
-    step = int(round(C.GRATICULE_DEG / 0.05))
+    lats = np.arange(np.floor(min(la0.min(), la1.min()) / fine) * fine, la1.max() + fine, fine)
+    lons = np.arange(np.floor(min(lo0.min(), lo1.min()) / fine) * fine, max(lo0.max(), lo1.max()) + fine, fine)
+    step = int(round(bold / fine))
     def through(la, lo):
         Ep, Np = P.forward(la, lo)
         x, z, f = tab.real_to_game(Ep, Np)
@@ -98,13 +100,13 @@ def grid(path, tab, zones, sites, mos, title=''):
     marks = []
     for major in (False, True):
         for k, la in enumerate(lats):
-            if (round(la * 20) % step == 0) != major: continue
+            if (round(la / fine) % step == 0) != major: continue
             lo = np.linspace(lons[0], lons[-1], 1500)
             x, z, f = through(np.full(lo.shape, la), lo)
             stroke(x, z, f, (70, 70, 80) if major else (150, 160, 170), 2 if major else 1)
             if major and f.any(): marks.append((x[f][0] + 4, z[f][0] + 2, f'{la:.2f} N'))
         for k, lo in enumerate(lons):
-            if (round(lo * 20) % step == 0) != major: continue
+            if (round(lo / fine) % step == 0) != major: continue
             la = np.linspace(lats[0], lats[-1], 1500)
             x, z, f = through(la, np.full(la.shape, lo))
             stroke(x, z, f, (70, 70, 80) if major else (150, 160, 170), 2 if major else 1)
@@ -128,7 +130,7 @@ def grid(path, tab, zones, sites, mos, title=''):
     for q, (name, rr) in enumerate((('1:1 core', 1), ('1:3 valley', 3), ('1:5 hero island', 5), ('1:10 Crete', 10), ('1:30 other land', 30))):
         d.rectangle([kx, ky + q * 17, kx + 22, ky + q * 17 + 12], fill=tuple(int(v) for v in ramp(np.log(rr), RATIO_STOPS)), outline=(60, 60, 60))
         d.text((kx + 30, ky + q * 17 - 1), name + ' (land is coloured by the scale it got)' * (q == 0), font=font(11), fill=(20, 20, 20))
-    d.text((kx, ky + 88), f'grid: real lat/lon, every 0.05 deg; bold every {C.GRATICULE_DEG:g}', font=font(11), fill=(20, 20, 20))
+    d.text((kx, ky + 88), f'grid: real lat/lon, every {fine:g} deg; bold every {bold:g}', font=font(11), fill=(20, 20, 20))
     furniture(d, w, h, ppm, title)
     return save(im, path)
 

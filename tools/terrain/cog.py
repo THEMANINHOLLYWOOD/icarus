@@ -75,11 +75,25 @@ def read(path):
     return out, geo
 
 
+def spread(a, k, lines):
+    """A square sampled k times more coarsely than the mosaic, spread over the mosaic's samples: straight lines between
+    its own samples (elevation), or the nearest of them (the water mask)."""
+    n = a.shape[0]
+    j = np.arange(n * k)
+    if not lines:
+        i = np.minimum((j + k // 2) // k, n - 1)
+        return a[i][:, i]
+    i0 = j // k; i1 = np.minimum(i0 + 1, n - 1); f = ((j % k) / k).astype(np.float32)
+    a = a[i0] * (1 - f)[:, None] + a[i1] * f[:, None]
+    return a[:, i0] * (1 - f)[None, :] + a[:, i1] * f[None, :]
+
+
 class Mosaic:
     """The region's squares side by side as one grid of samples, north row first, one sample per arc second. `elev` is
-    metres above the sea (0 at sea), `water` the mask (0 land, 1 ocean, 2 lake, 3 river). A square with no file is sea.
-    After pyramid(): E[k] and L[k] are elevation and the share of land averaged over 2^k x 2^k samples, which is how the
-    map is averaged down where the game's scale needs coarser ground than the data has."""
+    metres above the sea (0 at sea), `water` the mask (0 land, 1 ocean, 2 lake, 3 river). A square with no file is sea;
+    one read at 3 arc seconds is spread over the finer grid. After pyramid(): E[k] and L[k] are elevation and the share
+    of land averaged over 2^k x 2^k samples, which is how the map is averaged down where the game's scale needs coarser
+    ground than the data has."""
 
     def __init__(self, paths, px, say=print):
         lats, lons = sorted({k[0] for k in paths}), sorted({k[1] for k in paths})
@@ -90,13 +104,19 @@ class Mosaic:
         self.squares = {}
         for (lat, lon), (dem, wbm) in sorted(paths.items()):
             r0, c0 = (self.top - 1 - lat) * px, (lon - self.west) * px
-            self.squares[(lat, lon)] = (r0, c0, dem is not None)
+            self.squares[(lat, lon)] = (r0, c0, dem is not None, 1)
             if dem is None: continue
             for path, into in ((dem, self.elev), (wbm, self.water)):
                 a, g = read(path)
-                if a.shape != (px, px) or abs(g['lat0'] - (lat + 1)) > 1e-9 or abs(g['lon0'] - lon) > 1e-9 or abs(g['dlon'] - 1 / px) > 1e-12:
-                    raise ValueError(f'{path}: not the {px} x {px} square at {lat}, {lon} that was expected: {a.shape} {g}')
+                n = a.shape[0]
+                if a.shape != (n, n) or px % n or abs(g['lat0'] - (lat + 1)) > 1e-9 or abs(g['lon0'] - lon) > 1e-9 or abs(g['dlon'] - 1 / n) > 1e-12:
+                    raise ValueError(f'{path}: not the square at {lat}, {lon} that was expected: {a.shape} {g}')
+                if n != px:
+                    a = spread(a, px // n, into is self.elev)
+                    self.squares[(lat, lon)] = (r0, c0, True, px // n)
                 into[r0:r0 + px, c0:c0 + px] = a
+            if self.squares[(lat, lon)][3] > 1:      # (the sea stays exactly 0 where the spread ran a shore out over it)
+                e = self.elev[r0:r0 + px, c0:c0 + px]; e[self.water[r0:r0 + px, c0:c0 + px] == 1] = 0
         self.land = self.water != 1
         self.E = self.L = None
 
@@ -120,14 +140,18 @@ class Mosaic:
         return float(np.radians(1 / self.px) * m), float(np.radians(1 / self.px) * n * np.cos(p))
 
     def pyramid(self, levels):
-        """Average down by twos, `levels` times (an odd edge repeats its last row or column)."""
+        """Average down by twos, `levels` times (an odd edge repeats its last row or column). In bands of rows, to keep
+        the memory down on a large region."""
+        def half(a):
+            a = a.astype(np.float32, copy=False)
+            if a.shape[0] % 2: a = np.concatenate([a, a[-1:]])
+            if a.shape[1] % 2: a = np.concatenate([a, a[:, -1:]], 1)
+            return (a[0::2, 0::2] + a[1::2, 0::2] + a[0::2, 1::2] + a[1::2, 1::2]) * np.float32(0.25)
         self.E, self.L = [self.elev], [self.land]
         for _ in range(levels):
-            e, l = self.E[-1], self.L[-1].astype(np.float32)
-            if e.shape[0] % 2: e, l = np.concatenate([e, e[-1:]]), np.concatenate([l, l[-1:]])
-            if e.shape[1] % 2: e, l = np.concatenate([e, e[:, -1:]], 1), np.concatenate([l, l[:, -1:]], 1)
-            half = lambda a: (a[0::2, 0::2] + a[1::2, 0::2] + a[0::2, 1::2] + a[1::2, 1::2]) * np.float32(0.25)
-            self.E.append(half(e)); self.L.append(half(l))
+            for stack in (self.E, self.L):
+                a = stack[-1]
+                stack.append(np.concatenate([half(a[r:r + 4096]) for r in range(0, a.shape[0], 4096)]))
 
     def _bilinear(self, a, r, c):
         h, w = a.shape
@@ -156,11 +180,15 @@ class Mosaic:
         """Neighbouring files must agree where they meet: the step across a seam is compared with the step between the
         two rows (or columns) just inside it. -> True when no seam is worse than the ground beside it allows."""
         ok, px = True, self.px
-        for (lat, lon), (r0, c0, have) in sorted(self.squares.items()):
+        for (lat, lon), (r0, c0, have, k) in sorted(self.squares.items()):
             for other, name in (((lat, lon + 1), 'east'), ((lat - 1, lon), 'south')):
-                if not have or not self.squares.get(other, (0, 0, False))[2]: continue
-                if name == 'east': a, b, c = self.elev[r0:r0 + px, c0 + px - 2], self.elev[r0:r0 + px, c0 + px - 1], self.elev[r0:r0 + px, c0 + px]
-                else: a, b, c = self.elev[r0 + px - 2, c0:c0 + px], self.elev[r0 + px - 1, c0:c0 + px], self.elev[r0 + px, c0:c0 + px]
+                there = self.squares.get(other, (0, 0, False, 1))
+                if not have or not there[2]: continue
+                # (a square spread from coarser samples is compared at its own samples: k apart, and along the seam
+                # only where both squares have one)
+                along = slice(None, None, max(k, there[3]))
+                if name == 'east': a, b, c = (self.elev[r0:r0 + px, c0 + px + d][along] for d in (-2 * k, -k, 0))
+                else: a, b, c = (self.elev[r0 + px + d, c0:c0 + px][along] for d in (-2 * k, -k, 0))
                 m = (a != 0) & (b != 0) & (c != 0)
                 if m.sum() < 20: continue
                 inside, across = float(np.sqrt(np.mean((b[m] - a[m]) ** 2))), float(np.sqrt(np.mean((c[m] - b[m]) ** 2)))

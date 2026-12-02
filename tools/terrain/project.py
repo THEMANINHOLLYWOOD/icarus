@@ -69,8 +69,9 @@ def geodesic(lat1, lon1, lat2, lon2):
 def box_rect(box):
     """The real rectangle (E0, N0, E1, N1) of a box in degrees: its west and east edges through the middle latitude, its
     south and north edges where they cross the central meridian (so it never reaches past the box's parallels, which
-    curve north away from that meridian)."""
-    mid = (box['south'] + box['north']) / 2
+    curve north away from that meridian). With trim, the west and east edges are through the box's north corners
+    instead, where its meridians are closest together, so the rectangle stays between them all the way down."""
+    mid = box['north'] if box.get('trim') else (box['south'] + box['north']) / 2
     E0, E1 = forward(mid, box['west'])[0], forward(mid, box['east'])[0]
     N0, N1 = forward(box['south'], C.LCC_LON0)[1], forward(box['north'], C.LCC_LON0)[1]
     return float(E0), float(N0), float(E1), float(N1)

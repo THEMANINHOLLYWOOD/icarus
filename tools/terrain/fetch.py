@@ -1,5 +1,6 @@
-# The elevation data the map is made from: Copernicus DEM GLO-30, one file per square degree plus its water mask, taken
-# whole from the public AWS bucket into ~/.cache/icarus-terrain/ (ICARUS_TERRAIN_CACHE to put it elsewhere). What was
+# The elevation data the map is made from: Copernicus DEM, one file per square degree plus its water mask, taken whole
+# from the public AWS buckets into ~/.cache/icarus-terrain/ (ICARUS_TERRAIN_CACHE to put it elsewhere). GLO-30 (1 arc
+# second) where a region needs the detail, GLO-90 (3 arc seconds) where its land is only ever drawn at 1:30. What was
 # taken is written down in sources.lock.json (address, size, the server's tag, a hash, the date), and DATA_SOURCES.md at
 # the top of the repo is written from that. A square that is all sea has no file: that is normal and is recorded too.
 # With the ledger and the cache in place nothing is asked of the network again.
@@ -25,8 +26,14 @@ def squares(region):
             for o in range(int(np.floor(lon.min())), int(np.floor(lon.max() - 1e-9)) + 1)]
 
 
-def stem(lat, lon):
-    return C.SOURCE_STEM.format(ns='N' if lat >= 0 else 'S', lat=abs(lat), ew='E' if lon >= 0 else 'W', lon=abs(lon))
+def px(region, lat, lon):
+    """Samples to a degree this region reads the square at: 3600 inside its 'fine' boxes (everywhere, if it gives none)."""
+    fine = C.REGIONS[region].get('fine')
+    return 3600 if fine is None or any(s <= lat < n and w <= lon < e for s, w, n, e in fine) else 1200
+
+
+def stem(lat, lon, px=3600):
+    return C.SOURCES[px]['stem'].format(ns='N' if lat >= 0 else 'S', lat=abs(lat), ew='E' if lon >= 0 else 'W', lon=abs(lon))
 
 
 def _sha(path):
@@ -61,8 +68,9 @@ def fetch(region, refresh=False, say=print):
     files, absent = lock.get('files', {}), set(lock.get('absent', []))
     jobs = []
     for lat, lon in squares(region):
-        st = stem(lat, lon)
-        for kind, tpl in (('DEM', C.SOURCE_URL), ('WBM', C.SOURCE_WBM)):
+        src = C.SOURCES[px(region, lat, lon)]
+        st = stem(lat, lon, px(region, lat, lon))
+        for kind, tpl in (('DEM', src['dem']), ('WBM', src['wbm'])):
             name = f'{st}_{kind}.tif'
             path = os.path.join(C.CACHE, name)
             have = files.get(name)
@@ -75,7 +83,7 @@ def fetch(region, refresh=False, say=print):
             for (name, url, path), entry in zip(jobs, pool.map(lambda j: _get(j[1], j[2]), jobs)):
                 if entry is None: absent.add(name); files.pop(name, None)
                 else: files[name] = entry; absent.discard(name); got += entry['bytes']
-    lock = dict(dataset='Copernicus DEM GLO-30 (DSM, cloud-optimised GeoTIFF), AWS open data bucket copernicus-dem-30m',
+    lock = dict(dataset='Copernicus DEM GLO-30 and GLO-90 (DSM, cloud-optimised GeoTIFF), AWS open data buckets copernicus-dem-30m and copernicus-dem-90m',
                 files=dict(sorted(files.items())), absent=sorted(absent))
     with open(LOCK, 'w') as f: json.dump(lock, f, indent=1); f.write('\n')
     write_sources(lock)
@@ -86,7 +94,7 @@ def paths(region, lock):
     """{(lat, lon): (dem path or None, wbm path or None)} for the region's squares."""
     out = {}
     for lat, lon in squares(region):
-        st = stem(lat, lon)
+        st = stem(lat, lon, px(region, lat, lon))
         p = [os.path.join(C.CACHE, f'{st}_{k}.tif') if f'{st}_{k}.tif' in lock['files'] else None for k in ('DEM', 'WBM')]
         out[(lat, lon)] = tuple(p)
     return out
@@ -95,27 +103,33 @@ def paths(region, lock):
 def write_sources(lock):
     """DATA_SOURCES.md: what the shipped map is made from and what has to be said about it."""
     fs = lock['files']
-    dem = [n for n in fs if n.endswith('_DEM.tif')]
     dates = sorted({v['fetched'] for v in fs.values()})
-    total = sum(v['bytes'] for v in fs.values())
+    def count(tag):
+        dem = [v for n, v in fs.items() if tag in n and n.endswith('_DEM.tif')]
+        wbm = [v for n, v in fs.items() if tag in n and n.endswith('_WBM.tif')]
+        return f'{len(dem)} elevation files and {len(wbm)} water masks, {sum(v["bytes"] for v in dem + wbm) / 1e6:.1f} MB'
     lines = [
         '# Data sources', '',
         'What the Greece map (`world/greece/`, built by `tools/terrain/build.py`) is made from. Written by',
         '`tools/terrain/fetch.py` from `tools/terrain/sources.lock.json`; edit that script, not this file.', '',
-        '## Copernicus DEM GLO-30 (elevation)', '',
-        '- **Data set:** Copernicus DEM, GLO-30 instance: a digital surface model at 1 arc second (about 30 m), with its',
-        '  water body mask (WBM). Public release, as cloud-optimised GeoTIFF.',
-        '- **From:** the AWS open data bucket `copernicus-dem-30m` (https://registry.opendata.aws/copernicus-dem/), whole files.',
-        f'- **Downloaded:** {", ".join(dates) if dates else "not yet"}. {len(dem)} elevation files and {len(fs) - len(dem)} water masks, '
-        f'{total / 1e6:.1f} MB; {len(lock["absent"])} asked for and not there (squares that are all sea).',
-        '  Each file\'s address, size, server tag and SHA-256 is in `tools/terrain/sources.lock.json`.',
+        '## Copernicus DEM, GLO-30 and GLO-90 (elevation)', '',
+        '- **Data set:** Copernicus DEM, a digital surface model, with its water body masks (WBM). Public release, as',
+        '  cloud-optimised GeoTIFF. Two instances of it: GLO-30 at 1 arc second (about 30 m), read wherever the map is',
+        '  drawn larger than 1:30 (Crete, the hero islands, the Athens basin, the cores); GLO-90 at 3 arc seconds (about',
+        '  90 m), read for the rest, where land is drawn at 1:30 and the finer data would be averaged away.',
+        '- **From:** the AWS open data buckets `copernicus-dem-30m` and `copernicus-dem-90m`',
+        '  (https://registry.opendata.aws/copernicus-dem/), whole files.',
+        f'- **Downloaded:** {", ".join(dates) if dates else "not yet"}. GLO-30: {count("_COG_10_")}. GLO-90: {count("_COG_30_")}.',
+        f'  {len(lock["absent"])} files asked for and not there (squares that are all sea). Each file\'s address, size,',
+        '  server tag and SHA-256 is in `tools/terrain/sources.lock.json`.',
         '- **Licence:** the Copernicus DEM licence for GLO-30 and GLO-90: free of charge, worldwide, for any use including',
         '  commercial use and the making of derived works, provided the notice below goes with what is distributed. The',
         '  licence text is linked from the registry page above. **Before the game earns money, read the licence itself and',
         '  check the notice word for word: it is written here from memory, not copied from the document.**',
         '- **Where it is used:** every height in `world/greece/<build>/L*/` and the coastlines, after being rescaled (a',
         '  different scale across and up for each zone), edited to 1400 BC (see `EDITS` in `tools/terrain/config.py`), given',
-        '  an invented seabed, and in the 1:1 cores given invented fine detail. Nothing of it ships unaltered.',
+        '  an invented seabed, and in the 1:1 cores given invented fine detail. Mount Parnitha is raised to stand for',
+        '  Olympus and its top is levelled. Nothing of it ships unaltered.',
         '- **Attribution to ship (in the game\'s credits and with the tiles; it is also in each build\'s `manifest.json`):**', '',
     ] + [f'  > {c}' for c in C.CREDITS] + [
         '', '## Not used', '',

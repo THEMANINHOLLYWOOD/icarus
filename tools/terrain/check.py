@@ -137,15 +137,18 @@ def round_trips(tab, say=print, seed=2):
     return ok
 
 
-def flight(sites, tab, say=print):
-    """The flight the sea was sized for. -> (ok, metres, bearing)."""
-    a, b = sites[C.FLIGHT_FROM], sites[C.FLIGHT_TO]
-    x, z, _ = tab.real_to_game(np.array([a['E'], b['E']]), np.array([a['N'], b['N']]))
+def flight(sites, tab, say=print, a=None, b=None, lo=None, hi=None):
+    """A flight between two sites, against the distance wanted for it if any (by default the flight the sea was sized
+    for). -> (inside what was wanted, metres, bearing)."""
+    if a is None: a, b, lo, hi = C.FLIGHT_FROM, C.FLIGHT_TO, C.FLIGHT_MIN_M, C.FLIGHT_MAX_M
+    sa, sb = sites[a], sites[b]
+    x, z, _ = tab.real_to_game(np.array([sa['E'], sb['E']]), np.array([sa['N'], sb['N']]))
     d = float(np.hypot(x[1] - x[0], z[1] - z[0])); brg = float(np.degrees(np.arctan2(x[1] - x[0], -(z[1] - z[0]))) % 360)
-    true, az = P.geodesic(a['lat'], a['lon'], b['lat'], b['lon'])
-    ok = C.FLIGHT_MIN_M <= d <= C.FLIGHT_MAX_M
-    say(f"  flight   {C.FLIGHT_FROM} to {C.FLIGHT_TO}: {d:,.0f} m in the game, {d / C.CRUISE / 60:.2f} minutes at {C.CRUISE:g} m/s, bearing {brg:.1f} deg "
-        f"(real: {float(true) / 1000:.1f} km at {float(az):.1f} deg; wanted {C.FLIGHT_MIN_M:,.0f} to {C.FLIGHT_MAX_M:,.0f} m)  {'inside' if ok else 'OUTSIDE (a target, not one of the tests: the build goes on)'}")
+    true, az = P.geodesic(sa['lat'], sa['lon'], sb['lat'], sb['lon'])
+    ok = lo is None or lo <= d <= hi
+    wanted = '' if lo is None else f"; wanted {lo:,.0f} to {hi:,.0f} m)  {'inside' if ok else 'OUTSIDE (a target, not one of the tests: the build goes on)'}"
+    say(f"  flight   {a} to {b}: {d:,.0f} m in the game, {d / C.CRUISE / 60:.2f} minutes at {C.CRUISE:g} m/s, bearing {brg:.1f} deg "
+        f"(real: {float(true) / 1000:.1f} km at {float(az):.1f} deg" + (wanted or ')'))
     return ok, d, brg
 
 

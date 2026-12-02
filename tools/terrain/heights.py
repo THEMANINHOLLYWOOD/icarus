@@ -101,12 +101,12 @@ def lower_sea(mos, say=print):
     say(f'  sea lowered by up to {C.SEA_LOWER_M:g} m: {int(gained.sum()):,} samples of shore gained ({gained.sum() * dy * dx / 1e6:.1f} km2)')
 
 
-def debuild(mos, sites, say=print):
+def debuild(mos, sites, say=print, region=None):
     """Hero zones: take buildings off the surface model. An opening (the lowest then the highest over a window about as
     wide as a large building) cuts off whatever stands proud of the ground on a narrow base; that is smoothed, and blended
     in only where the surface did stand proud by a few metres and the ground is not itself a crag. In place."""
     for z in C.ZONES:
-        if not z.get('debuild') or any(isinstance(p, str) and p not in sites for p in z['shape'][1:]): continue
+        if not z.get('debuild') or ('only' in z and region not in z['only']) or any(isinstance(p, str) and p not in sites for p in z['shape'][1:]): continue
         r0, r1, c0, c1 = _window(mos, z['shape'], sites, C.DEBUILD_EASE_M + 200)
         if r1 - r0 < 8 or c1 - c0 < 8: continue
         dy, dx = mos.metres(float(mos.latlon((r0 + r1) / 2, c0)[0]))
@@ -151,9 +151,79 @@ def _noise(shape, rng):
     return out / total
 
 
-def compose(mos, zones, tab, say=print):
-    """-> dict(y, land, synthetic, vratio): the finest level of the game map, rows north to south, SPACING0 apart, from the
-    north-west corner; y in game metres."""
+def slope_cap(up, land, limit, say=print):
+    """Where the scaled ground is steeper than its zone allows (limit: the steepest slope, per sample), ease the vertical
+    scale down round it: a factor of at most 1 over the heights above the sea, smooth, lowest where the ground is too
+    steep by most. Nothing is ever raised, and the shore stays where it is (land stays land). Worked toward in passes:
+    each finds what is still too steep, spreads the factor it needs over the ground round it and smooths it.
+    -> (the factor, what it did: shares of capped land over the cap before and after, and of all land touched)."""
+    sp0 = C.SPACING0
+    capped = land & (limit < Z.NO_CAP / 2)
+    f = np.ones(up.shape, np.float32)
+    spread = 2 * int(round(C.SLOPE_CAP_SPREAD_M / sp0)) + 1
+    before = None
+    for it in range(C.SLOPE_CAP_PASSES + 1):
+        gz, gx = np.gradient(up * f, sp0)
+        over = np.where(capped, np.hypot(gz, gx) / limit, 0).astype(np.float32)        # more than 1: too steep
+        still = float((over[capped] > 1.05).mean()) if capped.any() else 0.0
+        if before is None: before = still
+        if still < C.SLOPE_CAP_DONE or it == C.SLOPE_CAP_PASSES: break
+        need = (1 / np.maximum(over, 1)).astype(np.float32)
+        need = ndi.gaussian_filter(ndi.minimum_filter(need, size=spread), C.SLOPE_CAP_SMOOTH_M / sp0)
+        f = np.maximum(f * need, C.SLOPE_CAP_FLOOR)
+    touched = float((f[land] < 0.99).mean())
+    say(f'  slope cap: {100 * capped.sum() / max(land.sum(), 1):.1f}% of land has one; of that, {100 * before:.1f}% was over it by 5% and {100 * still:.2f}% still is after {it} passes; '
+        f'the vertical scale was eased down on {100 * touched:.1f}% of all land cells (by more than a tenth on {100 * float((f[land] < 0.9).mean()):.1f}%, lowest factor {float(f[land].min()):.2f})')
+    return f, dict(capped=float(capped.sum() / max(land.sum(), 1)), over_before=before, over_after=still, touched=touched)
+
+
+def raise_mount(y, land, tab, zones, say=print):
+    """The Olympus exception (config.MOUNT) and the table at its top (config.TABLE), on the finished heights, in place.
+    -> dict(lx, lz, summitY, R, ringY, factor) in local game metres, or None when the region has no such mountain."""
+    M, sp0 = C.MOUNT, C.SPACING0
+    if M['site'] not in zones.sites: return None
+    s = zones.sites[M['site']]
+    R = M['radius_km'] * 1000
+    a = np.linspace(0, 2 * np.pi, 180)
+    x, z, found = tab.real_to_game(s['E'] + R * np.cos(a), s['N'] + R * np.sin(a))
+    cx, cz, _ = tab.real_to_game(s['E'], s['N'])
+    j0, j1 = max(0, int(z.min() / sp0) - 2), min(y.shape[0], int(z.max() / sp0) + 3)
+    i0, i1 = max(0, int(x.min() / sp0) - 2), min(y.shape[1], int(x.max() / sp0) + 3)
+    zz, xx = np.meshgrid(np.arange(j0, j1) * sp0, np.arange(i0, i1) * sp0, indexing='ij')
+    E, N = tab.game_to_real(xx, zz)
+    k = Z.smooth(1 - np.hypot(E - s['E'], N - s['N']) / R)                 # 1 at the summit, 0 at the massif's edge and beyond
+    win, ld = y[j0:j1, i0:i1], land[j0:j1, i0:i1]
+    up = np.where(ld, win - C.WATER, 0).astype(np.float64)
+    lo, hi = 1.0, 50.0                                                     # the factor at the summit: found by halving
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        if (up * (1 + (mid - 1) * k)).max() < M['above_sea_m']: lo = mid
+        else: hi = mid
+    up = up * (1 + (hi - 1) * k)
+    pj, pi = np.unravel_index(up.argmax(), up.shape)
+    was = float(win[pj, pi] - C.WATER)
+    level = C.WATER + M['above_sea_m']
+    out = np.where(ld, C.WATER + up, win)
+    T = C.TABLE
+    if T and T['site'] == M['site']:      # the table: level at the summit's height inside the ellipse, eased into the slopes outside it
+        ax, az = T['east_west_m'] / 2, T['north_south_m'] / 2
+        rho = np.hypot((xx - xx[pj, pi]) / ax, (zz - zz[pj, pi]) / az)
+        wt = Z.smooth(1 - np.maximum(rho - 1, 0) * np.sqrt(ax * az) / T['ease_m'])
+        out = np.where(ld, out + (level - out) * wt, out)
+        flat = int((ld & (rho <= 1)).sum())
+    y[j0:j1, i0:i1] = np.minimum(out, level).astype(np.float32)
+    Rg = float(np.hypot(x - xx[pj, pi], z - zz[pj, pi])[found].mean())
+    ring = C.WATER + M['ring'] * M['above_sea_m']
+    say(f"  the mountain: {M['site']}'s summit stood {was:.1f} m above the sea in the game and is raised {hi:.3f} times to {M['above_sea_m']:g} m (y {level:g}); the raising eases to nothing "
+        f"{M['radius_km']:g} km out on the ground, {Rg:,.0f} m in the game; the cloud ring is at y {ring:.1f}" + (f"; a table of {flat} samples ({T['east_west_m']:g} x {T['north_south_m']:g} m) is levelled at the top" if T else ''))
+    return dict(lx=float(xx[pj, pi]), lz=float(zz[pj, pi]), summitY=float(level), R=round(Rg, 1), ringY=round(float(ring), 2), factor=round(float(hi), 4))
+
+
+def compose(mos, zones, tab, say=print, opts=None):
+    """-> dict(y, land, synthetic, vratio, and where the region asks for them cap, cap_stats, mount): the finest level of
+    the game map, rows north to south, SPACING0 apart, from the north-west corner; y in game metres. opts: the region's
+    entry in config.REGIONS."""
+    opts = opts or {}
     sp0 = C.SPACING0
     nx, nz = int(round(tab.W / sp0)) + 1, int(round(tab.D / sp0)) + 1
     px_m = float(np.mean(mos.metres(36.0)))
@@ -162,6 +232,8 @@ def compose(mos, zones, tab, say=print):
     ratio_n = tab.ratio()
     e = np.zeros((nz, nx), np.float32); lf = np.zeros((nz, nx), np.float32)
     vr = np.zeros((nz, nx), np.float32); kc = np.zeros((nz, nx), np.float32); hr = np.zeros((nz, nx), np.float32)
+    capped = any(z['max_slope_deg'] is not None for z in zones.zones)
+    cp = np.zeros((nz, nx), np.float32) if capped else None
     cores = []
     for z in zones.cores:      # each core's ground at full detail, with its flats smoothed
         r0, r1, c0, c1 = _window(mos, z['shape'], zones.sites, z['blend_km'] * 1000 + 200)
@@ -197,12 +269,17 @@ def compose(mos, zones, tab, say=print):
             eb[m] += (np.maximum(ec, 0) - eb[m]) * k[m]; lb[m] += (lc - lb[m]) * k[m]
         e[j0:j1], lf[j0:j1], kc[j0:j1], hr[j0:j1] = eb, lb, k, ratio
         vr[j0:j1] = ndi.map_coordinates(f['vratio'], at, order=1, mode='nearest')
+        if capped: cp[j0:j1] = ndi.map_coordinates(f['cap'], at, order=1, mode='nearest')
     # the map's rim is sea
     x, z = np.arange(nx) * sp0, np.arange(nz) * sp0
     rim = np.minimum(np.minimum(x, tab.W - x)[None, :], np.minimum(z, tab.D - z)[:, None])
     fade = Z.smooth((rim - C.EDGE_SEA_M) / (C.EDGE_FADE_M - C.EDGE_SEA_M)).astype(np.float32)
     land = (lf >= 0.5) & (fade > 0)
     up = np.maximum(e * fade / vr, C.COAST_MIN_M)                       # game metres above the water
+    cap = stats = None
+    if capped:                                                          # too steep for its zone: its vertical scale eased down
+        cap, stats = slope_cap(np.where(land, up, 0).astype(np.float32), land, cp, say)
+        up = np.maximum(up * cap, C.COAST_MIN_M)
     y = np.where(land, C.WATER + up, C.WATER).astype(np.float32)
     # the seabed: deeper with distance from the shore, down to the deep floor. Its slope at the shore is a gentle shelf
     # drawn as steep as the game draws the land beside it (across at that land's ratio, up at its ratio: off an island at
@@ -232,9 +309,10 @@ def compose(mos, zones, tab, say=print):
         n = _noise((a1 - a0, b1 - b0), np.random.default_rng(C.NOISE_SEED))
         y[a0:a1, b0:b1] = np.where(land[a0:a1, b0:b1], np.maximum(y[a0:a1, b0:b1] + amp * n, C.WATER + C.COAST_MIN_M), y[a0:a1, b0:b1])
     y = np.clip(y, C.DEEP, C.H_MIN + 65535 * C.H_STEP)
+    mount = raise_mount(y, land, tab, zones, say) if opts.get('mount') else None
     say(f'  heights: {nx} x {nz} samples at {sp0:g} m; land {100 * land.mean():.1f}%; highest {float(y.max()):.1f} m, lowest {float(y.min()):.1f} m; '
         f'made-up detail on {int((synthetic > 0.5).sum()):,} samples')
-    return dict(y=y, land=land, synthetic=synthetic.astype(np.float32), vratio=vr)
+    return dict(y=y, land=land, synthetic=synthetic.astype(np.float32), vratio=vr, cap=cap, cap_stats=stats, mount=mount)
 
 
 def at(h, x, z):

@@ -43,17 +43,24 @@ def lines(lo, hi, wants, base):
 class Fit:
     """The grid, the fields on it and the two least-squares problems. coarse: how many times coarser than config's
     spacings; halve: build the grid by cutting every gap of that fit's grid in two; size: the game world's (width,
-    depth) if the region fixes it."""
+    depth) if the region fixes it; top: how many times coarser the first grid of the run was (this one, if not given);
+    opts: the region's own settings for the fit (passes, passes_finer, hold_stages)."""
 
-    def __init__(self, rect, zones, say=print, coarse=1, halve=None, size=None):
+    def __init__(self, rect, zones, say=print, coarse=1, halve=None, size=None, top=None, opts=None):
         self.rect, self.zones, self.say, self.coarse, self.size = rect, zones, say, coarse, size
+        self.top, self.opts = top or coarse, opts or {}
+        # a rigid core's grid is never made more than twice as coarse as config asks (a core is small, and on a coarser
+        # grid the nodes held rigid round it would reach far past it): so on a run that starts 4 times coarser, cores
+        # start at twice their spacing and end at half of it
+        core_x = min(self.top, 2) / self.top
         E0, N0, E1, N1 = rect
         if halve is None:
             wE, wN = [], []
             for z in zones.zones:
                 if z['grid'] >= C.GRID_SEA_M: continue
-                b, m = z['bbox'], 3 * z['grid'] * coarse
-                wE.append((b[0] - m, b[2] + m, z['grid'] * coarse)); wN.append((b[1] - m, b[3] + m, z['grid'] * coarse))
+                g = z['grid'] * coarse * (core_x if z.get('rigid') else 1)
+                b, m = z['bbox'], 3 * g
+                wE.append((b[0] - m, b[2] + m, g)); wN.append((b[1] - m, b[3] + m, g))
             self.Eg, self.Ng = lines(E0, E1, wE, C.GRID_SEA_M * coarse), lines(N0, N1, wN, C.GRID_SEA_M * coarse)
         else:      # every gap of a coarser fit's grid cut in two: each triangle here lies inside one triangle there
             mid = lambda g: np.sort(np.r_[g, (g[:-1] + g[1:]) / 2])
@@ -91,7 +98,7 @@ class Fit:
         EE, NN = np.meshgrid(self.Eg, self.Ng)
         self.core = np.full((nN, nE), -1, np.int32); self.core_ref = []
         for c, z in enumerate(zones.cores):
-            m = zones.dist(z, EE, NN) <= 1.5 * z['grid'] * (2 * coarse - 1)
+            m = zones.dist(z, EE, NN) <= 1.5 * z['grid'] * core_x * (2 * coarse - 1)
             if (self.core[m] >= 0).any(): raise ValueError(f"core {z['id']} runs into another core")
             if m[0].any() or m[-1].any() or m[:, 0].any() or m[:, -1].any(): raise ValueError(f"core {z['id']} touches the box's edge")
             self.core[m] = c
@@ -141,6 +148,10 @@ class Fit:
             off[m] = ((self.EE if axis == 0 else self.NN)[m] - (Ec if axis == 0 else Nc)) * self._at(sc, t)
         if far is not None: off[(slice(None), -1) if axis == 0 else (0, slice(None))] = far
         return off.ravel()
+
+    def _toward(self, loose, share):
+        """The box's size this share of the way (in proportion) from what it was left free to what the region asks."""
+        return tuple(float(np.exp((1 - share) * np.log(a) + share * np.log(b))) for a, b in zip(loose, self.size))
 
     def _at(self, s, t):
         """A scale at stage t of the way from "everything at the sea's scale" (0) to what the zones ask (1)."""
@@ -233,10 +244,21 @@ class Fit:
             U, V = x, -z
             t, fixed = 1.0, (start.W, start.D)
         # (handed a finished fit, everything is already in place: the cores rigid, the edges straight, the box at its size)
-        done, moved, name = start is not None, np.inf, 'full grid' if self.coarse == 1 else f'grid {self.coarse}x coarser'
+        done, moved, name = start is not None and start.arrived, np.inf, 'full grid' if self.coarse == 1 else f'grid {self.coarse}x coarser'
         size = None
+        # a region may ask for its size to be come to by steps rather than at once (a large box, held much smaller than
+        # it would be left free, will not take the squeeze in one)
+        steps, at, loose = self.opts.get('hold_stages', 1), 0, None
+        finer = self.opts.get('passes_finer', C.FIT_PASSES_FINER)
+        passes = self.opts.get('passes', C.FIT_PASSES) if start is None else finer.get(self.coarse, C.FIT_PASSES_FINER) if isinstance(finer, dict) else finer
+        # and, once the scales are all in, for each solve to be asked to stay near where the map is (damp: how hard to
+        # start with, and the least and most it may be): a step that had to be cut short doubles it, a full one halves
+        # it. Without it a large map's answers can lie kilometres away while its box is brought to size, and it creeps
+        # toward them a twentieth of the way at a time and never gets there.
+        damp = self.opts.get('damp')
+        mu = damp[0] if damp else 0.0
         hard = {k: np.zeros((nN - 1, nE - 1)) for k in corner}      # how hard each triangle is held (0: not at all)
-        for it in range(C.FIT_PASSES if start is None else C.FIT_PASSES_FINER):
+        for it in range(passes):
             t_new = min(1.0, t + 1.0 / C.FIT_STAGES)
             s = self._at(self.cell_s, t_new); smin = self._smin(t_new)
             # where the map stands: how thin each triangle is against its limit and which way, and where the sea is stretched
@@ -282,8 +304,14 @@ class Fit:
                 du, dv = (p['row'] @ U.ravel())[0], (p['row'] @ V.ravel())[0]
                 ex, ey = (p['east'], p['north']) if p['true'] else (du / np.hypot(du, dv), dv / np.hypot(du, dv))
                 pu.append((p['row'], p['w'], far_ * ex)); pv.append((p['row'], p['w'], far_ * ey))
-            ju = pool.submit(self._solve, 0, ties[free][0], offs[0], WE, bE, WN, zN, R, wR, tu, pu)
-            jv = pool.submit(self._solve, 1, ties[free][1], offs[1], WE, zE, WN, bN, R, wR, tv, pv)
+            damped = bool(damp) and t >= 1.0
+            if damped:      # (every edge also asked, mu times as hard, to keep the slope it has)
+                k1 = 1 + mu
+                ju = pool.submit(self._solve, 0, ties[free][0], offs[0], WE * k1, bE + mu * WE * (self.DE @ U.ravel()), WN * k1, mu * WN * (self.DN @ U.ravel()), R, wR, tu, pu)
+                jv = pool.submit(self._solve, 1, ties[free][1], offs[1], WE * k1, mu * WE * (self.DE @ V.ravel()), WN * k1, bN + mu * WN * (self.DN @ V.ravel()), R, wR, tv, pv)
+            else:
+                ju = pool.submit(self._solve, 0, ties[free][0], offs[0], WE, bE, WN, zN, R, wR, tu, pu)
+                jv = pool.submit(self._solve, 1, ties[free][1], offs[1], WE, zE, WN, bN, R, wR, tv, pv)
             Us, Vs = ju.result(), jv.result()
             # as far toward it as keeps every triangle the right way round and no thinner than a share of its limit
             floor = min(C.FIT_FLOOR, 0.9 * now)
@@ -303,7 +331,8 @@ class Fit:
             moved = want_moved
             W, D = float(U[:, -1].mean()), float(-V[0].mean())
             say(f'  fit ({name}) pass {it + 1}: stage {t_new:.2f}, step {step:.3f}, world {W:,.0f} x {D:,.0f} m{"" if free else " (held)"}, '
-                f'{n:,} triangles held, thinnest {worst:.2f} of its limit, {moved:,.1f} m from where it wants to be')
+                f'{n:,} triangles held, thinnest {worst:.2f} of its limit, {moved:,.1f} m from where it wants to be' + (f' (damped {mu:g})' if damped else ''))
+            if damped: mu = max(mu / 2, damp[1]) if step == full else min(mu * 2, damp[2])
             if step == full:
                 if done and moved <= C.FIT_SETTLE_M: break
                 t = t_new
@@ -311,10 +340,12 @@ class Fit:
                     # all the scales are in. Now the box: held at the region's size if it gives one; otherwise, once its
                     # size has stopped moving, at that size rounded to whole table cells and samples. Either way the map
                     # is not finished until it has made a full step with its edges held.
-                    if self.size is not None: fixed = self.size
+                    if self.size is not None: loose, at = (W, D), 1; fixed = self._toward(loose, at / steps)
                     elif size is not None and abs(W - size[0]) <= C.SIZE_SETTLE_M and abs(D - size[1]) <= C.SIZE_SETTLE_M:
                         fixed = (round(W / C.SIZE_SNAP) * C.SIZE_SNAP, round(D / C.SIZE_SNAP) * C.SIZE_SNAP)
                     size = (W, D); continue
+                if t >= 1.0 and 0 < at < steps:      # the next step of the way to the region's size
+                    at += 1; fixed = self._toward(loose, at / steps); continue
                 if t >= 1.0: done = True
         pool.shutdown()
         self.U, self.V = U, V
@@ -336,11 +367,14 @@ class Fit:
         return f(self.U), -f(self.V)
 
 
-def fit(rect, zones, say=print, size=None):
+def fit(rect, zones, say=print, size=None, coarse=None, finest=1, opts=None):
     """The whole fit: the stages on a coarser grid (cheap), then that answer settled on grids twice as fine until the
-    full one. size: the world's (width, depth) in game metres if the region fixes it; None lets the fit find it."""
-    f = Fit(rect, zones, say, C.GRID_COARSE, size=size).run()
-    while f.coarse > 1: f = Fit(rect, zones, say, f.coarse // 2, halve=f).run(f)
+    full one. size: the world's (width, depth) in game metres if the region fixes it; None lets the fit find it.
+    coarse: how many times coarser the first grid is (a power of two; GRID_COARSE if not given). finest: stop at a
+    grid this many times coarser than the full one (for trying things out). opts: the region's settings for the fit."""
+    top = coarse or C.GRID_COARSE
+    f = Fit(rect, zones, say, top, size=size, opts=opts).run()
+    while f.coarse > finest: f = Fit(rect, zones, say, f.coarse // 2, halve=f, top=top, opts=opts).run(f)
     return f
 
 
@@ -429,8 +463,10 @@ class Table:
         return int(touched.sum()), float(np.hypot(*(self.G - G0).transpose(2, 0, 1)).max()), int(self.bent().sum())
 
     def game_to_real(self, x, z):
-        c = [np.asarray(z, float) / self.cell, np.asarray(x, float) / self.cell]
-        return (ndi.map_coordinates(self.G[..., 0], c, order=1, mode='nearest'), ndi.map_coordinates(self.G[..., 1], c, order=1, mode='nearest'))
+        x, z = np.asarray(x, float), np.asarray(z, float); one = x.ndim == 0 and z.ndim == 0      # (one point may be asked for as two plain numbers)
+        c = [np.atleast_1d(z) / self.cell, np.atleast_1d(x) / self.cell]
+        E, N = ndi.map_coordinates(self.G[..., 0], c, order=1, mode='nearest'), ndi.map_coordinates(self.G[..., 1], c, order=1, mode='nearest')
+        return (E[0], N[0]) if one else (E, N)
 
     def real_to_game(self, E, N, G=None, cell=None):
         """Walk G's cells from the fit's guess and invert the straight-line rule in the one the point is in.

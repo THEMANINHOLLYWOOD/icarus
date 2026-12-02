@@ -9,16 +9,38 @@ import os
 # ---- what is built ---------------------------------------------------------------------------------------------------
 REGIONS = {   # the box, in degrees; its real rectangle is the projected one through the mid-edges (project.box_rect).
               # size: the game world's (width, depth) in metres, multiples of SIZE_SNAP; None lets the fit find its own
-              # (for the slice it finds about 32 x 32 km whatever the sea's scale: see SEA_RATIO)
+              #   (for the slice it finds about 32 x 32 km whatever the sea's scale: see SEA_RATIO)
+              # trim: the rectangle's east and west edges are drawn in to where the box is narrowest on the plane (its
+              #   north corners), so it never reaches past the box's meridians
+              # fine: (south, west, north, east) in whole degrees; squares inside these are read at 1 arc second, the
+              #   rest at 3 (plenty for land drawn at 1:30). Absent: all at 1.
+              # coarse: the fit's first grid is this many times coarser than config's spacings (default GRID_COARSE)
+              # fit: passes on the first grid (default FIT_PASSES), passes_finer on each finer one (a number, or one
+              #   per grid: default FIT_PASSES_FINER), hold_stages: the size is come to in this many steps (default 1),
+              #   damp: each solve is asked to stay near where the map is (how hard at first, at least, at most)
+              # south_edge_z: world z of the south edge (default SOUTH_EDGE_Z)
+              # zones: per zone id, values that replace that zone's own for this region
+              # mount, table, titans, scars, start, pictures: see MOUNT, TABLE, TITANS, SCARS, START, PICTURE_* below
     'slice': dict(south=34.70, north=38.00, west=23.30, east=27.40, size=(31200.0, 28800.0)),   # Crete and the Aegean north of it up to Ikaria
+    'greece': dict(south=34.50, north=42.00, west=19.00, east=30.00, size=(44800.0, 44800.0), trim=True, coarse=4, graticule=(0.25, 1.0),
+                   fit=dict(passes=160, passes_finer={2: 24, 1: 6}, hold_stages=6, damp=(1.0, 0.05, 64.0)), south_edge_z=-112000.0,
+                   fine=[(34, 23, 38, 28), (38, 23, 39, 24)],       # the slice's squares, and the one Parnitha is in
+                   zones=dict(land=dict(max_slope_deg=55.0)),
+                   flights=[('knossos', 'athens', 19000.0, 26000.0), ('knossos', 'ikaria', None, None), ('athens', 'olympus', None, None)],
+                   mount=True, table=True, titans=True, scars=True, start='knossos'),
 }
 CACHE = os.environ.get('ICARUS_TERRAIN_CACHE') or os.path.expanduser('~/.cache/icarus-terrain')
-SOURCE_URL = 'https://copernicus-dem-30m.s3.amazonaws.com/{stem}_DEM/{stem}_DEM.tif'                # elevation, 1 arc second
-SOURCE_WBM = 'https://copernicus-dem-30m.s3.amazonaws.com/{stem}_DEM/AUXFILES/{stem}_WBM.tif'       # its water mask
-SOURCE_STEM = 'Copernicus_DSM_COG_10_{ns}{lat:02d}_00_{ew}{lon:03d}_00'
+SOURCES = {   # Copernicus DEM in the AWS open-data buckets: samples to a degree, and where a square's elevation and water mask are
+    3600: dict(name='GLO-30', stem='Copernicus_DSM_COG_10_{ns}{lat:02d}_00_{ew}{lon:03d}_00',
+               dem='https://copernicus-dem-30m.s3.amazonaws.com/{stem}_DEM/{stem}_DEM.tif',
+               wbm='https://copernicus-dem-30m.s3.amazonaws.com/{stem}_DEM/AUXFILES/{stem}_WBM.tif'),
+    1200: dict(name='GLO-90', stem='Copernicus_DSM_COG_30_{ns}{lat:02d}_00_{ew}{lon:03d}_00',
+               dem='https://copernicus-dem-90m.s3.amazonaws.com/{stem}_DEM/{stem}_DEM.tif',
+               wbm='https://copernicus-dem-90m.s3.amazonaws.com/{stem}_DEM/AUXFILES/{stem}_WBM.tif'),
+}
 FETCH_THREADS = 6
 FETCH_AGENT = 'terrain-build/1.0'       # (nothing about the machine or the project goes out with a request)
-TILE_PX = 3600                          # samples to a degree, both ways, below 50 N
+TILE_PX = 3600                          # samples to a degree in the mosaic, both ways, below 50 N (3 arc second squares are spread over it)
 MIP_LEVELS = 5                          # the data is averaged down by twos this many times, for ground drawn smaller than it is sampled
 SEAM_MAX_M = 60.0                       # neighbouring source files may differ by this much more than rows inside one do
 DIA_CHECK = dict(lat=35.4533, lon=25.2236, metres=261.0, within_m=6.0, search_px=12)   # the reader's sanity check
@@ -94,6 +116,7 @@ PINS = []
 GRID_SEA_M = 2000.0                     # the fit's grid: spacing in real metres
 GRID_ISLAND_M = 500.0
 GRID_HERO_M = 100.0
+GRID_BASIN_M = 200.0                    # a valley as wide as the Athens basin
 GRID_GROW = 1.25                        # neighbouring grid lines differ by at most this factor
 ZONE_RASTER_M = 100.0                   # the land's outline, for the zones, is worked on at this size in the real plane
 TABLE_CELL = 32.0                       # the warp table G: game metres between its nodes
@@ -124,6 +147,27 @@ SITES = {
     'lefka_ori': dict(name='Lefka Ori', kind='peak', find='peak', box=(35.20, 23.80, 35.40, 24.30)),    # Crete's three massifs,
     'ida':      dict(name='Ida', kind='peak', find='peak', box=(35.15, 24.65, 35.30, 24.95)),            # each at its highest
     'dikti':    dict(name='Dikti', kind='peak', find='peak', box=(35.00, 25.35, 35.20, 25.60)),          # point in the data
+    # the whole country (only: the regions a place, a zone or an edit belongs to; absent: every region it falls in)
+    'athens':   dict(name='Athens', kind='acropolis', at=(37.972, 23.727), only=('greece',)),
+    'olympus':  dict(name='Olympus', kind='peak', find='peak', box=(38.15, 23.69, 38.20, 23.75), only=('greece',)),   # the gods' mountain stands on Parnitha: its highest sample
+    'parnitha_foot': dict(name='Foot of Olympus', kind='foot', find='toward', of='olympus', toward='athens', km=9.0, only=('greece',)),   # where the mountain meets the plain on the city side
+    'delphi':   dict(name='Delphi', kind='sanctuary', at=(38.482, 22.501), only=('greece',)),
+    'tainaron': dict(name='Tainaron', kind='cape', find='coast', near=(36.386, 22.483), only=('greece',)),
+    'acheron':  dict(name='Acheron', kind='river mouth', find='coast', near=(39.236, 20.48), only=('greece',)),
+    'lemnos':   dict(name='Lemnos', kind='island', at=(39.92, 25.25), only=('greece',)),
+    'kythera':  dict(name='Kythera', kind='island', at=(36.15, 23.0), only=('greece',)),
+    'rhodes':   dict(name='Rhodes', kind='town', find='coast', near=(36.44, 28.22), only=('greece',)),
+    'samos':    dict(name='Samos', kind='island', at=(37.75, 26.8), only=('greece',)),
+    'mycenae':  dict(name='Mycenae', kind='citadel', at=(37.731, 22.756), only=('greece',)),
+    'pylos':    dict(name='Pylos', kind='palace', at=(37.03, 21.69), only=('greece',)),
+    'sparta':   dict(name='Sparta', kind='town', at=(37.08, 22.42), only=('greece',)),
+    'thebes':   dict(name='Thebes', kind='citadel', at=(38.32, 23.32), only=('greece',)),
+    'troy':     dict(name='Troy', kind='citadel', at=(39.957, 26.239), only=('greece',)),
+    'real_olympus': dict(name='Mount Olympus (the real one)', kind='peak', at=(40.086, 22.358), only=('greece',)),
+    'athos':    dict(name='Athos', kind='peak', at=(40.157, 24.327), only=('greece',)),
+    'corinth_isthmus': dict(name='Isthmus of Corinth', kind='isthmus', at=(37.94, 22.98), only=('greece',)),
+    'marathon': dict(name='Marathon', kind='plain', at=(38.15, 23.96), only=('greece',)),
+    'sounion':  dict(name='Sounion', kind='cape', find='coast', near=(37.65, 24.02), only=('greece',)),
 }
 SITE_SNAP_KM = 1.5                      # a fixed site that the data puts in the sea is moved to the nearest land within this
 SITE_SNAP_GAME_M = 400.0                # and one the game map puts in the sea (a shore lost at 1:30) to the nearest land within this
@@ -139,6 +183,9 @@ CLIFF_RISE_M = 400.0                    # 'south_cliff': the south-coast point w
 # weight of the ground it eases through, which holds out to wreach_km). grid: the fit's spacing over it. rigid: every
 # grid node inside moves as one.
 # hero: an island the similarity test is run on. core: a place the 1:1 tests and the made-up fine detail apply to.
+# max_slope_deg: where this zone's scaled ground would be steeper, its vertical scale is eased down (default MAX_SLOPE_DEG).
+# only: the regions the zone belongs to.
+MAX_SLOPE_DEG = None                    # no cap on slope unless a zone, or a region for a zone, sets one
 ZONES = [
     dict(id='land',    shape=('land', None), h=30, v=3, blend_km=BLEND_KM, w=W_LAND, grid=GRID_SEA_M),
     dict(id='crete',   shape=('land', (34.78, 23.45, 35.75, 26.40)), h=10, v=3, blend_km=4.0, w=W_CRETE, grid=GRID_ISLAND_M),
@@ -149,6 +196,54 @@ ZONES = [
     dict(id='knossos_valley', shape=('capsule', 'juktas', 'knossos', 2.5), h=3, v=2, blend_km=4.0, w=W_VALLEY, grid=GRID_HERO_M, debuild=True),
     dict(id='knossos', shape=('capsule', 'knossos', 'amnisos', 0.6), h=1, v=1, blend_km=2.0, wreach_km=1.5, w=W_CORE_RING, grid=GRID_HERO_M, rigid=True, core=True, debuild=True),
     dict(id='ikaria_fall', shape=('disc', 'ikaria', 0.5), h=1, v=1, blend_km=3.0, wreach_km=2.5, w=W_CORE_RING, grid=GRID_HERO_M, rigid=True, core=True),
+    # Athens: the basin from the sea at Phaleron to Parnitha and all of that mountain (on which Olympus stands), the
+    # Acropolis and the settlement round it at full size, and the top of Olympus at full size
+    dict(id='athens_valley', shape=('capsule', (37.94, 23.71), 'olympus', 9.0), h=3, v=2, blend_km=4.0, w=W_VALLEY, grid=GRID_BASIN_M, debuild=True, only=('greece',)),
+    dict(id='athens', shape=('disc', 'athens', 0.4), h=1, v=1, blend_km=1.5, wreach_km=1.0, w=W_CORE_RING, grid=GRID_HERO_M, rigid=True, core=True, debuild=True, only=('greece',)),
+    dict(id='olympus', shape=('disc', 'olympus', 0.35), h=1, v=1, blend_km=1.5, wreach_km=1.0, w=W_CORE_RING, grid=GRID_HERO_M, rigid=True, core=True, only=('greece',)),
+]
+
+# The Olympus exception, applied last to the heights: on the mountain named here the vertical scale is raised, most at
+# the summit and by nothing at radius_km from it (eased, so there is no cliff at its edge), by just as much as makes the
+# processed summit stand above_sea_m above the sea in the game. ring: the cloud ring, where a flier's wax starts to
+# melt, is this share of the way from the sea to the summit.
+MOUNT = dict(site='olympus', above_sea_m=2917.0, radius_km=9.0, ring=0.62)
+# A table for the gods' house at the very top: an ellipse centred on the summit, level at the summit's height, eased into
+# the slopes round it. A game-space edit, made after everything else.
+TABLE = dict(site='olympus', east_west_m=460.0, north_south_m=380.0, ease_m=60.0)
+
+SLOPE_CAP_PASSES = 8                    # the slope cap (max_slope_deg) is worked toward in this many passes at most,
+SLOPE_CAP_SPREAD_M = 200.0              # each easing the vertical scale down over this far round every too-steep sample
+SLOPE_CAP_SMOOTH_M = 150.0              # and smoothing it over this,
+SLOPE_CAP_FLOOR = 0.15                  # never to less than this share of the zone's own vertical scale
+SLOPE_CAP_DONE = 0.002                  # done when less than this share of capped land is still over the cap by 5%
+
+# Twelve Titans turned to stone, standing about the country as landmarks: (id, lat, lon, wade). wade: it stands in the
+# sea, in water no deeper than TITAN_WADE_MAX_M in the game (the point is moved to the nearest such water).
+TITANS = [
+    ('kronos', 35.9, 25.3, False),          # in the sea between Crete and Thera
+    ('okeanos', 36.9, 20.9, False),         # open sea west of the Peloponnese
+    ('hyperion', 36.3, 27.8, False),        # Rhodes's west shore
+    ('iapetos', 39.5, 22.2, False),         # the plain of Thessaly
+    ('koios', 37.38, 25.33, True),          # beside Delos
+    ('krios', 37.93, 23.05, False),         # the Isthmus of Corinth
+    ('themis', 38.45, 22.55, False),        # below Delphi
+    ('rhea', 35.31, 25.6, True),            # north Crete near Malia, just offshore
+    ('mnemosyne', 38.13, 24.02, True),      # the bay of Marathon
+    ('phoibe', 37.55, 26.3, True),          # off Ikaria's south coast
+    ('tethys', 40.2, 25.3, True),           # the Aegean north of Lemnos
+    ('theia', 36.42, 22.5, False),          # Cape Tainaron
+]
+TITAN_WADE_MAX_M, TITAN_WADE_MIN_M = 40.0, 4.0
+# Burnt country from the night before: a disc of land (its centre on land, a little way in from the shore where there is
+# room) by each Titan that stands on land or within SCAR_NEAR_M of it, and these besides (name, lat, lon, radius).
+SCAR_TITAN_R_M = 500.0
+SCAR_NEAR_M = 1500.0
+SCAR_INLAND_M = 150.0
+SCARS = [
+    ('north-west of Athens, between the city and Parnitha', 38.06, 23.67, 700.0),
+    ('east of Knossos', 35.292, 25.215, 700.0),
+    ("Naxos's west coast", 37.06, 25.385, 700.0),
 ]
 
 # ---- heights -----------------------------------------------------------------------------------------------------------
@@ -218,17 +313,20 @@ TILE_DECODE_TOL = 0.025                 # a tile read back is within this of wha
 # ---- pictures ----------------------------------------------------------------------------------------------------------
 PICTURE_MAX_BYTES = 2_000_000
 PICTURE_EDITS = {'heraklion': (35.315, 25.105, 35.365, 25.225), 'thera': (36.32, 25.31, 36.49, 25.50)}   # before and after, in real space (south, west, north, east)
-PICTURE_CLOSEUPS = {'knossos': ('knossos_valley', 'knossos'), 'ikaria': ('ikaria', 'ikaria_fall')}        # close-ups of these zones, in game space
+PICTURE_CLOSEUPS = {'knossos': ('knossos_valley', 'knossos'), 'ikaria': ('ikaria', 'ikaria_fall'),       # close-ups of these zones (or the mountain), in game space
+                    'athens': ('athens_valley', 'athens'), 'olympus': ('mount',)}
+PICTURE_CAP = dict(name='mainland', box=(36.35, 21.55, 38.35, 23.25))   # the slope cap, with and without: this stretch (the Peloponnese)
+PICTURE_MAX_PX = 1800                   # the whole-map relief is drawn from the finest level that fits in this
 PICTURE_MARGIN_M = 700.0
 GRATICULE_DEG = 0.25
 SCALE_BAR_M = 5000.0
 SUN_AZIMUTH, SUN_ALTITUDE = 315.0, 42.0
 
 CREDITS = [
-    'Elevation: produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 '
-    'provided under COPERNICUS by the European Union and ESA; all rights reserved.',
+    'Elevation: produced using Copernicus WorldDEM-30 and WorldDEM-90 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH '
+    '2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.',
     'The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any '
-    'use of the Copernicus WorldDEM-30.',
+    'use of the Copernicus WorldDEM-30 and WorldDEM-90.',
     'This map is a derived work: the ground is rescaled, edited to about 1400 BC and in places invented. It is not a survey.',
 ]
 

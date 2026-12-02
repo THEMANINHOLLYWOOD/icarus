@@ -28,6 +28,7 @@ def levels(y, land):
     for L in range(C.LEVELS):
         ni, nj = -(-(y.shape[1] - 1) // T), -(-(y.shape[0] - 1) // T)          # tiles across and down at this level
         yp, lp = _pad(y, nj * T + 1, ni * T + 1, C.DEEP), _pad(land, nj * T + 1, ni * T + 1, False)
+        yp = np.where(~lp & (yp < C.DEEP + 0.25), np.float32(C.DEEP), yp)          # (sea within a hand of the floor is the floor: a coarser level's blur must not leave 10 cm steps at the edge of an absent tile)
         out.append(dict(y=yp, land=lp, q=quantise(yp), ni=ni, nj=nj))
         # the next level: every second sample, each from the 3 x 3 round it (weights 1 2 1 each way). Land leans toward
         # the highest land sample of the nine, so islands and peaks keep their height on the skyline; a sample is land

@@ -8,6 +8,7 @@ from scipy import ndimage as ndi
 import config as C, project as P
 
 RASTER_M = C.ZONE_RASTER_M
+NO_CAP = 1000.0           # a slope no ground has: "no cap" where the caps of zones are eased into one another
 
 
 def smooth(t):
@@ -73,15 +74,23 @@ def outline(shape, sites, n=96):
 
 
 # ---- sites -------------------------------------------------------------------------------------------------------------
-def find_sites(mos, rect, say=print):
-    """config.SITES -> {id: dict(lat, lon, name, kind, ...)} for those inside the real rectangle. The 'find' ones are read
-    off the (already edited) data; a fixed one that the data puts in the sea is moved to the nearest land."""
+def find_sites(mos, rect, say=print, region=None):
+    """config.SITES -> {id: dict(lat, lon, name, kind, ...)} for those of this region inside the real rectangle. The
+    'find' ones are read off the (already edited) data; a fixed one that the data puts in the sea is moved to the
+    nearest land."""
     out = {}
     dy, dx = mos.metres(36.0)
     for sid, s in C.SITES.items():
+        if 'only' in s and region not in s['only']: continue
         d = dict(name=s['name'], kind=s['kind'], approx=True)
         how = s.get('find')
-        if how == 'peak':
+        if how == 'toward':      # a point so far from one site on the way to another
+            if s['of'] not in out or s['toward'] not in out: continue
+            a, b = out[s['of']], out[s['toward']]
+            t = s['km'] * 1000 / np.hypot(b['E'] - a['E'], b['N'] - a['N'])
+            la, lo = P.inverse(a['E'] + t * (b['E'] - a['E']), a['N'] + t * (b['N'] - a['N']))
+            d.update(lat=float(la), lon=float(lo), source=f"{s['km']:g} km from {s['of']} toward {s['toward']}", approx=False)
+        elif how == 'peak':
             so, w, n, e = s['box']
             r0, r1, c0, c1 = mos.window(so, w, n, e)
             if r1 <= r0 or c1 <= c0: continue
@@ -138,7 +147,7 @@ def find_sites(mos, rect, say=print):
 
 # ---- zones -------------------------------------------------------------------------------------------------------------
 class Zones:
-    def __init__(self, rect, mos, sites, say=print):
+    def __init__(self, rect, mos, sites, say=print, region=None):
         self.rect, self.sites = rect, sites
         E0, N0, E1, N1 = rect
         self.nE, self.nN = int(np.ceil((E1 - E0) / RASTER_M)), int(np.ceil((N1 - N0) / RASTER_M))
@@ -153,8 +162,11 @@ class Zones:
             self.land[j0:j0 + 512] = mos.sample(la, lo, np.full(la.shape, lod, np.float32), 'L') >= 0.5
         self.zones = []
         pieces = ndi.label(self.land)[0]                 # every separate piece of land, numbered
+        over = C.REGIONS.get(region, {}).get('zones', {})
         for z in C.ZONES:
-            z = dict(z); sh = z['shape']
+            if 'only' in z and region not in z['only']: continue
+            z = dict(z, **over.get(z['id'], {})); sh = z['shape']
+            z.setdefault('max_slope_deg', C.MAX_SLOPE_DEG)
             if sh[0] == 'land':
                 m = self.land
                 if sh[1] is not None:                    # the land inside the box; an island the box cuts through is left out whole
@@ -207,23 +219,26 @@ class Zones:
 
     def fields(self, E, N):
         """At these points: ratio (across), vratio (up), w (weight), sea (1 in open water, 0 on a zone's own ground),
-        core (which rigid core's shape the point is in, -1 for none), kcore (the strongest hold a core has here, 0..1)."""
+        core (which rigid core's shape the point is in, -1 for none), kcore (the strongest hold a core has here, 0..1),
+        cap (the steepest the scaled ground may be, as a slope; NO_CAP where nothing limits it)."""
         E, N = np.asarray(E, float), np.asarray(N, float)
         lr = np.full(E.shape, np.log(C.SEA_RATIO)); lv = np.full(E.shape, np.log(self.zones[0]['v'] if self.zones else 3.0))
         lw = np.full(E.shape, np.log(C.W_SEA)); sea = np.ones(E.shape)
         core = np.full(E.shape, -1, np.int32); kcore = np.zeros(E.shape); kmax = np.zeros(E.shape)
+        lc = np.full(E.shape, np.log(NO_CAP))
         for z in self.zones:
             d = self.dist(z, E, N)
             k = self.influence(z, E, N, d)
             kw = self.hold(z, d)
             lr += (np.log(z['h']) - lr) * k; lv += (np.log(z['v']) - lv) * k; lw += (np.log(z['w']) - lw) * kw
+            lc += (np.log(NO_CAP if z['max_slope_deg'] is None else np.tan(np.radians(z['max_slope_deg']))) - lc) * k
             sea *= 1 - kw; kmax = np.maximum(kmax, k)
             if z.get('rigid'):
                 core[d <= 0] = self.cores.index(z); kcore = np.maximum(kcore, k)
         # the water beside a shore, as far out as the shore's scale reaches, holds that scale a little: without it the sea
         # slides past a coast in a sliver a few metres wide
         lw = np.maximum(lw, np.log(C.W_SEA) + (np.log(C.W_SKIRT) - np.log(C.W_SEA)) * kmax)
-        return dict(ratio=np.exp(lr), vratio=np.exp(lv), w=np.exp(lw), sea=sea, core=core, kcore=kcore)
+        return dict(ratio=np.exp(lr), vratio=np.exp(lv), w=np.exp(lw), sea=sea, core=core, kcore=kcore, cap=np.exp(lc))
 
     def land_at(self, E, N):
         j = np.clip(((np.asarray(N) - self.rect[1]) / RASTER_M).astype(int), 0, self.nN - 1)
