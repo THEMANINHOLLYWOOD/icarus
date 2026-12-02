@@ -233,6 +233,27 @@ In the new world only (`?world=greece`), at Knossos. Tested without sound in a h
 - [ ] **With friends:** the one who woke them runs them for everyone within 1.5 km; if that player leaves, the first in order of those left takes them on. Others see the same dead, the same fire, the same wave. Worth trying with two real players.
 - [ ] **Not done:** no walls or palace to fight among (Knossos is bare ground yet), no sound of their own, nothing won but a count kept on your device. `/zombies stop` ends a round you started.
 
+## The new world, all of Greece (2 December)
+
+`?world=greece` now opens the whole map (build greece-20261201-2123); the first slice is still there with `&gbuild=slice-20261201-1424`. Tested without sound in a hidden browser, desktop and phone size, by numbers and pictures. Nobody has flown it; not checked in Safari or on a real phone.
+
+- [ ] **The map:** 44.8 km square, from Crete in the south to Lemnos, Athos and Troy in the north. Knossos to Athens 19.7 km (about 5 minutes left alone), Athens to Olympus 7.3 km, Knossos to Ikaria 24.3 km (6.3 minutes: over the 4 to 5 asked for). The sea is 1:24, the land 1:30, Crete 1:10, the hero places full size.
+- [ ] **Olympus** stands on Parnitha behind Athens, raised to 2,917 m, a ring of cloud at 1,770 m and the House of the Twelve on a level table at the top. Away from the mountain the sun takes you at the ring; over it you can climb on to the house (the warning comes 260 m above the summit).
+- [ ] **The stone Titans** stand where the war leaves them, some wading in the sea, and the country is burnt round those near land, and in three more places (north-west of Athens, east of Knossos, Naxos's west coast).
+- [ ] **New players see the war film first** (a minute; ESC or two taps skips it), then fly through its end into morning. Anyone can see it again with `&war` or `/war`. The Titan now comes in close, and Crete burns along the whole edge of the burnt country. Nothing else is on the screen during it, phone included.
+- [ ] **Knossos, full size:** the palace on its levelled hill (central court, throne room, west wing with its shrine front and horns, the storerooms' long block on the paved west court, theatral steps, north gate with its loggia and painted bull, pillar hall, the east wing's two-storey loggia, workshops with great jars, south front, the columned south gateway), the Daidaleion and the shrine of the Mistress of the Labyrinth, a town round it, the paved road to the harbour at Amnisos, the peak sanctuary on Juktas. Rooms say their names as you walk in. Built in the spirit of the published plan, not traced from it. Not there yet: light wells, sunken lustral basins, pier-and-door partitions, the wall paintings beyond two.
+- [ ] **The other places** (each says its name, what it is and whether that is myth, archaeology or made up): Athens's citadel on the rock (no Parthenon: a Bronze Age wall of great stones, the lord's hall, houses; the wall is a century early, made up); palaces at Phaistos, Malia, Zakros, Zominthos, Kydonia, Pylos and Sparta; citadels at Mycenae, Thebes and Troy; Zeus's caves on Dikti and Ida; the gates of the dead at Tainaron and the Acheron; Delphi; Leto's palm on Delos; Ariadne's shore on Naxos (Theseus's ship going away); Kythera; Hephaestus's forge on Lemnos; Helios's ring of stones on Rhodes; harbours at Amnisos, Samos, Paros, Lebinthos and Kalymnos; fires on the peaks of Ida, Dikti, the White Mountains and Athos; and on Ikaria a cairn on the highest edge over the sea, feathers coming down round you, more on the water below. Everything is at a man's size, so on the 1:30 mainland a citadel is small from the air: say if any should be bigger.
+- [ ] **Trees** follow the doc: cypress and evergreen oak up high, pine on the slopes, olive low down; no autumn colours. Thera is pale with pumice and nearly bare.
+- [ ] **Chapter one ends** when you stand in the House of the Twelve: "Zeus opens the sky", and climbing on over the summit takes you out into space. How the chapter really ends is yours to write; this is only the door.
+
+## The worlds of the faiths (2 December)
+
+Out in space from the new world, the nearest worlds that can be lived on each have a people and a faith: its house of worship (church, mosque, mandir, stupa, synagogue, gurdwara, Taoist temple, Shinto shrine, Jain temple, fire temple), its people round it, and one line from its own texts as you arrive. Beside them the old pantheons: the Norse hall and its ash, a pyramid, the Aztec great temple, a ziggurat. Tested by landing on each in a hidden browser and looking at pictures.
+
+- [ ] **The living faiths need your word before anyone sees them.** They only appear with `&faiths` on the address. Rules kept: no figure of God anywhere, no figure of a prophet, no voice speaking for any God. Look at each and say which to keep, change or drop.
+- [ ] **The old pantheons** are there for anyone who reaches space from the new world.
+- [ ] **Not done:** the people stand still and do not talk; each world has one house, built ahead of where you land; nothing to do there yet but find it.
+
 ## Devices (never tested on real hardware, so worth a look)
 - [ ] **Phone:** touch and tilt, the one ICARUS menu button, two fingers to blow wind.
 - [ ] **New, phone sharpness:** letters are drawn on the phone's own pixels (3x on most phones), so everything should look crisper. If it gets choppy, it drops back to 2x by itself.
