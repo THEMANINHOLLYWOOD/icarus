@@ -46,6 +46,11 @@ the opening war, the waves of the dead, Talos, and the way out to the worlds of 
   `~/.cache/icarus-terrain`. A build is used once `world/greece/latest.json` names it (`--keep-latest`
   leaves that alone; `&gbuild=<name>` on the address tries another). The build tests the map and draws it
   into `world/greece/<build>/pictures/`. Every scale is a constant in `tools/terrain/config.py`.
+- It opens on a war he plays (the Titans out of Tartarus, the gods as great birds, six fronts over ten hours of
+  night) and goes on into the book *The Age of Gods and Heroes* played chapter by chapter, with choices that change
+  the story (the saga: design in `docs/superpowers/specs/2026-12-02-saga-design.md`, what the characters say back in
+  `api/_saga.js`). `&saga=reset` starts it again, `&saga=off` leaves it out, `/threads` shows what was chosen,
+  `/memory` the chapters.
 - `&faiths` shows the living faiths' worlds in space, which wait for agreement before anyone else sees them.
 - A deployed copy must carry `world/` (the module and the built tiles) or the switch does nothing.
 - What the map is made from, and the credit that must ship with it, is in `DATA_SOURCES.md`.
