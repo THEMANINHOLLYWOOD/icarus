@@ -20,8 +20,9 @@ import * as fly from './_fly.js';
 import * as story from './_story.js';
 import * as ring from './_ring.js';
 import * as xadmin from './_xadmin.js';
+import * as saga from './_saga.js';
 
-const R = { admin, account, stats, areas, agent, dp, mcp, oauth, dad, npc, fly, story, ring, xadmin };   // (xadmin: the keeper's token for the crossing to BURNING STUDIO MUSIC; dad: what Daedalus says back, on the tower; npc: what one of the regulars types back in chat; story: the keeper's scenes; ring: the ring of everyone's rings round the ring of fire)
+const R = { admin, account, stats, areas, agent, dp, mcp, oauth, dad, npc, fly, story, ring, xadmin, saga };   // (saga: what someone in the new world's story says back, and which offered choice he meant)   // (xadmin: the keeper's token for the crossing to BURNING STUDIO MUSIC; dad: what Daedalus says back, on the tower; npc: what one of the regulars types back in chat; story: the keeper's scenes; ring: the ring of everyone's rings round the ring of fire)
 const pick = req => { const n = new URL(req.url).searchParams.get('fn'); return Object.hasOwn(R, n) ? R[n] : null; };
 export function GET(req) { const m = pick(req); return m && m.GET ? m.GET(req) : json({ error: 'not found' }, 404); }
 export function POST(req) { const m = pick(req); return m && m.POST ? m.POST(req) : json({ error: 'not found' }, 404); }

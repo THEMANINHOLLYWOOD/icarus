@@ -2907,7 +2907,7 @@ const grwName = id => id.toUpperCase().replace(/_/g, ' ');
 function grwMarks() { const A = GRW.start; return GRWL.marks || (GRWL.marks = Object.entries(GRW.sites).filter(([, S]) => S !== A).sort((a, b) => Math.hypot(a[1].x - A.x, a[1].z - A.z) - Math.hypot(b[1].x - A.x, b[1].z - A.z)).map(([id, S]) => ({ x: S.x, y: S.y + 2, z: S.z, n: grwName(id).slice(0, 14), r: 0 }))); }
 function grwLabels(dt) {
   knoNames(); grPlaceNames(dt); grwChapter();
-  const L = GRWL, p = player.pos, play = state === 'play' && !cinema.on && p.z < GRW_Z && !(WAR.on && WAR.phase !== 'fight');
+  const L = GRWL, p = player.pos, play = state === 'play' && !cinema.on && p.z < GRW_Z && !(WAR.on && WAR.phase !== 'fight') && !SG.film;
   if (!L.els.length) for (let i = 0; i < 5; i++) { const el = document.createElement('div'); el.className = 'mk wp'; el.innerHTML = '<b>△</b><span></span>'; el.style.display = 'none'; el.style.color = '#f0dca0'; $('markers').appendChild(el); L.els.push(el); }
   if ((L.t -= dt) < 0) { L.t = 0.5;
     L.near = Object.entries(GRW.sites).map(([id, S]) => ({ id, S, d: Math.hypot(S.x - p.x, S.z - p.z) })).filter(o => o.d < 26000).sort((a, b) => a.d - b.d).slice(0, 5);
@@ -11147,6 +11147,8 @@ function chatCommand(text) {
   const m = text.match(/^\/([a-z0-9?][a-z0-9?-]*)\s*(.*)$/i); if (!m) return false;   // (a hyphen inside one, as in /name-place)
   const c = m[1].toLowerCase(), arg = m[2].trim(), low = arg.toLowerCase().replace(/^@/, ''), sys = t => chatLine('', t, 'sys'), p = player;
   const run = (...a) => { AP.q.push(...a); apPump(); }, off = /^(off|no|0|false|down)$/.test(low), homes = () => WP.list.filter(w => w.h && (w.r || 0) === (realm === 'under' ? 1 : 0));
+  if (c === 'threads' || c === 'fates') { if (!GRW) sys('THE THREADS ARE KEPT IN THE NEW WORLD · ADD ?world=greece'); else sgThreadsShow(true); return true; }   // (the saga: what he has chosen, and what it changed)
+  if (c === 'saga' && GRW) { if (low === 'board' && SG.on && SG.act === 'night' && !SG.m && !SG.film) { sgBoard(true); return true; } sys(SG.on ? `THE NIGHT THE TITANS ROSE · ${SG_CLOCK[SG.hour] || ''} · ${SG.m ? SG.m.name : SG.board ? 'CHOOSING WHERE TO GO' : SG.act.toUpperCase()}` : SG.act === 'done' ? 'THE NIGHT IS OVER · /threads · ADD &saga=reset TO THE ADDRESS TO LIVE IT AGAIN' : 'NOT NOW'); return true; }
   if (agxCommand(c, arg)) return true;   // (his own agents in the hamlet: /agent NAME, and their commands while the chat line is theirs — see AGX)
   if (globalThis.DAIMON?.command(c, arg)) return true;   // (his agents: /agents · /a NAME … · /yes · /no · /bless · /share · /send — see daimon/icarus.js)
   if (['kick', 'ban', 'ipban', 'unban', 'noclip', 'speed', 'spawn', 'summon', 'agent'].includes(c) && !MOD.admin) { sys(AUTH.s ? 'THAT IS NOT YOURS TO DO' : 'THAT IS NOT YOURS TO DO · THE KEEPER SIGNS IN FIRST'); return true; }
@@ -13471,10 +13473,12 @@ function sendChat(raw) {
   if (PG.on && /^(skip|next)$/i.test(text)) { pgSkip(); return; }
   if (text[0] !== '/' && mdHeard(text)) return;   // (a fight opening: what he writes is for Ares — see mdHeard)
   if (text[0] !== '/' && dpOn()) { const R = dirParse(text.toLowerCase()); if (R && (R.rich || R.any || R.adj.length && (DIR.s || DIR.next))) { chatLine('', `→ CAMERA · ${text.toUpperCase()}`, 'sys'); dpHear(text, true); return; } }   // (with the camera his, a shot written down is for the camera)
+  if (text[0] !== '/' && SG.on && (SG.board && sgBoardHeard(text) || SG.pick && sgHear(text))) { chatLine(heroName, text, 'me'); return; }   // (the saga: where next, or his answer)
   if (text[0] !== '/' && (GFLY.on || CZG.on || AEON.talk) && state === 'play') { statsWords(text, true); chatLine(heroName, text); airHear(text); return; }   // (with a god beside him, what he writes is for the god: nobody else reads it)
   statsWords(text, true);
   { const cm = text.match(/^\/(?:conjure|summon|make|call)\s+(.+)$/i); if (cm) { chatLine('', `→ ${cm[1].toUpperCase()}`, 'sys'); conjAsk(cm[1]); return; } if (/^\/dismiss\b/i.test(text)) { conjOrder('leave'); return; } if (/^\/gift\b/i.test(text)) { conjGift(); return; } if (/^\/war\b/i.test(text)) { if (!warStart()) toast(GRW?.mount ? 'NOT NOW' : 'THE WAR IS SEEN IN THE NEW WORLD, ONCE IT HAS ITS OLYMPUS'); return; } if (/^\/(zombies|waves|dead)\b/i.test(text)) { if (/\b(stop|end|off)\b/i.test(text)) { if (ZOM.on && ZOM.host) { zomSay(2); zomEnd(false); } } else zomStart(); return; } }   // (/conjure a dragon · /dismiss)
-  if (text[0] !== '/' && conjHear(text.toLowerCase(), text.trim().split(/\s+/).length, text)) { chatLine(heroName, text, 'me'); return; }   // (to what he has called up, or asking for something to be made: nobody else reads it)
+  if (text[0] !== '/' && conjHear(text.toLowerCase(), text.trim().split(/\s+/).length, text)) { chatLine(heroName, text, 'me'); return; }
+  if (text[0] !== '/' && SG.on && SG.m && state === 'play' && sgHear(text)) { chatLine(heroName, text, 'me'); return; }   // (to the gods fighting beside him, in the saga)   // (to what he has called up, or asking for something to be made: nobody else reads it)
   if (text[0] === '/' && !/^\/(become|be|turn into|shape|shift|transform into)\b/i.test(text) && text.slice(1).trim().split(/\s+/).length > 2) {   // (anything else after a slash is a request, in plain words: the keeper's agent does it for him; for anyone else, the gods)
     const ask = text.slice(1).trim(); if (flyAsk(ask, true)) return; if (MOD.admin) agentAsk(ask); else { chatLine(`${heroName} → THE GODS`, ask, 'dm me'); guideAsk(ask, { auto: true }); } return; }
   if (text[0] === '/') {   // a command, not a message: /become a whale, /be an owl, /wolf
@@ -18373,7 +18377,7 @@ function udHit(u, nx, nz) {
 function nova() {
   const p = player, P = p.pos;
   if (p.flame < 0.08) { toast('NOT ENOUGH FIRE LEFT'); return; }
-  p.flame -= 0.09; zomNova(P);
+  p.flame -= 0.09; zomNova(P); if (SG.on) sgNova(P);
   shock(P.x, P.y + 0.7, P.z, 0x7fb0ff, 20, 0.6);
   for (let i = 0; i < 170; i++) { const a = Math.random() * 6.283, v = 9 + Math.random() * 15; emit(P.x + Math.cos(a) * 0.8, P.y + 0.4 + Math.random() * 1.4, P.z + Math.sin(a) * 0.8, Math.cos(a) * v, 0.5 + Math.random() * 3, Math.sin(a) * v, 0.45 + Math.random() * 0.35, pick(i % 2 ? COLD : EMBER), 0); }
   audio.sfx.ignite(); camShake = Math.max(camShake, 0.5); flash = Math.max(flash, 0.16); netFx('ignite');
@@ -19895,7 +19899,7 @@ function placeFixed() {
   }
   const a = otherById.atlas; a.x = MOUNT.x + a.at[0]; a.z = MOUNT.z + a.at[1]; a.gy = Math.max(terrainAt(a.x, a.z), WATER) - 2; a.yaw = 0; a.active = true; a.group.visible = true; a.stone = true;
   a.group.position.set(a.x, a.gy, a.z);
-  if (story.titans === 'war') return;   // (the opening of the new world has them: see WAR)
+  if (story.titans === 'war' || story.titans === 'saga') return;   // (the opening of the new world has them: see WAR, and the saga)
   if (story.titans === 'stone') for (const o of titans) seatTitan(o, TITAN_R1, true);
   else if (story.titans === 'march') for (const o of titans) seatTitan(o, o.rad || TITAN_R0, !!o.stone);
 }
@@ -22534,7 +22538,7 @@ function monRocks(dt) {
     r.m.position.set(r.x, r.y, r.z); r.m.rotation.x += dt * 2.3; r.m.rotation.z += dt * 1.7; if (Math.random() < 0.6) emit(r.x + rnd(1), r.y + rnd(1), r.z + rnd(1), rnd(1), rnd(1), rnd(1), 0.5, pick(ASH), 0, 1.3);
     let done = r.age > 9 || r.y < Math.max(terrainAt(r.x, r.z), WATER) - 1;
     if (!done && state === 'play' && !p.cine && (p.pos.x - r.x) ** 2 + (p.pos.y + 1 - r.y) ** 2 + (p.pos.z - r.z) ** 2 < (p.form === 'phoenix' ? 9 : 4.5) ** 2 && !(CONJ.wardT > time)) {   // (it hits him: a share of his fire, and he is knocked about; with nothing left, it kills him)
-      done = true; camShake = Math.max(camShake, 0.8); p.flame -= 0.34 * cjGuard(); p.stagger = 0.7; if (p.form === 'phoenix') p.bank += (Math.random() < 0.5 ? -1 : 1) * 0.9; audio.sfx.thud?.(); toast('A ROCK FROM TALOS'); if (p.flame <= 0.02) { p.flame = 0; die('hit'); } }
+      done = true; camShake = Math.max(camShake, 0.8); p.flame -= 0.34 * cjGuard(); p.stagger = 0.7; if (p.form === 'phoenix') p.bank += (Math.random() < 0.5 ? -1 : 1) * 0.9; audio.sfx.thud?.(); toast(r.from ? `A ROCK FROM ${r.from}` : 'A ROCK FROM TALOS'); if (p.flame <= 0.02) { p.flame = 0; die('hit'); } }
     if (!done) for (const T of CONJ.list) if (T.mine && T.mode !== 'leave' && T !== CONJ.mount && (T.pos.x - r.x) ** 2 + (T.pos.y - r.y) ** 2 + (T.pos.z - r.z) ** 2 < (4 + T.def.length * T.S * 0.3) ** 2) { done = true; toast(`A ROCK TAKES THE ${cjName(T.def)}`); conjLeave(T); break; }
     if (done) { burst(r.x, r.y, r.z, 26, 11, 0.7); if (r.m) { scene.remove(r.m); MON.pool.push(r.m); } R.splice(i, 1); } }
 }
@@ -22568,6 +22572,7 @@ function monHit(m) {   // (mh: a blow struck on another screen; only the one tha
 }
 function updateMon(dt) {
   if (!GRW) return; const p = player, A = GRW.site('amnisos'), K = GRW.site('knossos'); if (!A || !K) return;
+  if (SG.on && !MON.list.length) { if (MON.rocks.length) monRocks(dt); return; }   // (not on the night the Titans rose: the sea off Amnisos is theirs)
   let M = MON.list[0];
   if (M && M.T.out >= 1) { MON.list.length = 0; M = null; }
   const il = Math.hypot(K.x - A.x, K.z - A.z) || 1, cx = A.x + (K.x - A.x) / il * 320, cz = A.z + (K.z - A.z) / il * 320, far = (p.pos.x - cx) ** 2 + (p.pos.z - cz) ** 2;
@@ -22737,7 +22742,7 @@ function warCam(camera) { if (!WAR.on || WAR.phase === 'fight') return; camera.f
 const _warT = { x: 0, z: 0 };
 function updateWar(dt) {
   const W = WAR, p = player;
-  if (!W.on) { if (!W.checked && state === 'play' && GRW) { W.checked = true; if (GRW.mount && (/[?&]war\b/.test(location.search) || !W.hadSave)) warStart(); } return; }
+  if (!W.on) { if (!W.checked && state === 'play' && GRW) { W.checked = true; if (GRW.mount && /[?&]war\b/.test(location.search) && /[?&]saga=off\b/.test(location.search)) warStart(); } return; }
   if (state !== 'play' && state !== 'dead') { return; }
   if (W.phase === 'load') { p.pos.set(W.shots[0].a.x, W.shots[0].a.y - 40, W.shots[0].a.z + 80); p.speed = 0; p.fallTop = p.pos.y; W.cam.copy(W.shots[0].a); W.look.copy(W.shots[0].la); return; }
   W.t += dt; const t = W.t;
@@ -22777,6 +22782,856 @@ function updateWar(dt) {
     // he is kept out of the picture behind the lens (the sky hangs on him, and the ground comes in round him)
     p.pos.set(W.cam.x + (W.cam.x - W.look.x) * 0.02, W.cam.y - 30, W.cam.z + (W.cam.z - W.look.z) * 0.02); p.speed = 0; p.vy = 0; p.flame = 1; p.fallTop = p.pos.y; p.yaw = Math.atan2(-(W.look.x - W.cam.x), -(W.look.z - W.cam.z)); p.pitch = 0; p.bank = 0;
   }
+}
+
+// ───────────────────────── the saga: the night the Titans rose ─────────────────────────
+// The new world's story (docs/superpowers/specs/2026-12-02-saga-design.md). It opens on the night the Titans climb out of
+// Tartarus, as the game's own lore says they do every age, and march on Olympus. The Twelve and Hades leave their bodies
+// and fight them as enormous birds, each with its element: Zeus's lightning, Poseidon's sea, Apollo's sun, Artemis's moon,
+// Athena's owls and spear, Ares's fire, Hephaestus's molten rain, Hermes's wind, Demeter's growing earth, Dionysus's vines,
+// Aphrodite's charm, Hera's hundred eyes, Hades's dark. The night has ten hours. There are six fronts, three missions on
+// each, and three Titans who will talk instead of fight; each mission takes an hour, so he can do about half of it. Every
+// front he does not go to fights on without him and loses ground, and what falls stays fallen (Knossos flooded, Athens
+// burnt, the forests gone, more of them out of the pit at dawn). Between missions he stands in the House of the Twelve and
+// chooses where Hermes takes him next (the board). At dawn Kronos comes up last, and whoever still stands fights him; at
+// sunrise Zeus's lightning turns every Titan to stone where it stands, which is the world the map shows the morning after.
+// Choices come as a few lines offered on the screen with a clock running (saying nothing is an answer too), or as anything
+// he says or types: whoever he is speaking to answers in their own voice, and the server says which offer it meant
+// (/api/hub?fn=saga). What he chose that changed something is kept as a thread (the Fates' record; /threads shows them).
+// Saved as icarus.saga.v1 after every hour. &saga=reset starts it again, &saga=off leaves it out.
+const SG_KEY = 'icarus.saga.v1', SG_HOURS = 10;
+const SG = { on: false, act: '', hour: 0, fronts: {}, flags: {}, favor: {}, threads: [], talks: {}, m: null, mi: '', si: 0, st: null, step: null, cam: false, film: null, pick: null, board: false, obj: '', obj2: '',
+  birds: new Map(), folk: [], host: [], fires: [], carry: 0, held: 0, ring: null, rib: null, beams: [], mk: [], hist: {}, wasDead: false, checked: false, t: 0, red: 0, cast: 0, hold: null, busy: false, look: new THREE.Vector3(), camP: new THREE.Vector3(), fov: 50, at: null, end: null };
+const SG_GODS = { zeus: 'thunder', poseidon: 'sea', apollo: 'sun', artemis: 'moon', athena: 'owls', ares: 'war', hephaestus: 'forge', hermes: 'wind', demeter: 'earth', dionysus: 'vine', aphrodite: 'charm', hera: 'eyes', hades: 'dark' };
+// the fronts: where, who fights there for each side, how much ground it starts with, its three missions in order
+const SG_FRONTS = {
+  sea:   { name: 'THE SEA', where: 'OFF AMNISOS', at: 'amnisos', dz: -1300, gods: ['poseidon', 'aphrodite'], titans: ['oceanus', 'tethys'], hp0: 80, loss: 18, ms: ['wave', 'serpents', 'oceanus'] },
+  sky:   { name: 'THE SKY', where: 'OVER OLYMPUS', at: 'olympus', dz: 2600, gods: ['zeus', 'apollo'], titans: ['hyperion', 'theia'], hp0: 90, loss: 15, ms: ['bolts', 'light', 'hyperion'] },
+  forge: { name: 'THE FORGE', where: 'LEMNOS', at: 'lemnos', dz: 600, gods: ['hephaestus', 'hermes'], titans: ['crius'], hp0: 75, loss: 17, ms: ['bellows', 'arms', 'crius'] },
+  wilds: { name: 'THE WILDS', where: 'THE WOODS OF THE PELOPONNESE', at: 'sparta', dz: 1400, gods: ['demeter', 'artemis', 'dionysus'], titans: ['coeus', 'phoebe'], hp0: 80, loss: 18, ms: ['fires', 'villages', 'hounds'] },
+  city:  { name: 'THE CITY', where: 'ATHENS', at: 'athens', dz: 1500, gods: ['athena', 'ares', 'hera'], titans: ['iapetus'], hp0: 85, loss: 17, ms: ['walls', 'rock', 'iapetus'] },
+  dead:  { name: 'THE DEAD', where: 'THE GATES OF THE DEAD, TAINARON', at: 'tainaron', dz: 0, gods: ['hades'], titans: [], hp0: 70, loss: 20, ms: ['hands', 'seal', 'gate'] },
+};
+const SG_FRONT_IDS = Object.keys(SG_FRONTS);
+// the three of them who will talk rather than fight, and where they are found
+const SG_TALKS = {
+  rhea: { name: 'RHEA', where: 'AT THE CAVE OF DIKTE', at: 'psychro', who: 'rhea', title: 'RHEA, MOTHER OF THE GODS',
+    situation: 'TONIGHT the Titans have climbed out of Tartarus and are fighting the gods across all Greece. You are Rhea, mother of Zeus, Hera, Poseidon, Hades, Demeter and Hestia, and wife of Kronos. You have not joined the fight. You are sitting at the mouth of the Dikte cave on Crete, where you hid the infant Zeus from his father long ago, and you are grieving: your husband and your children are killing each other again. Icarus has come to you.',
+    prompt: 'My husband is in the pit, waiting for dawn. My children are in the sky. What would you have me do?',
+    opts: [{ id: 'aside', text: 'Stand aside. Let them finish it without you.' }, { id: 'gods', text: 'Fight for your children. They need you.' }, { id: 'speak', text: 'Go to Kronos. Talk him down before dawn.' }] },
+  themis: { name: 'THEMIS', where: 'AT DELPHI', at: 'delphi', who: 'themis', title: 'THEMIS, WHO IS WHAT IS RIGHT',
+    situation: 'TONIGHT the Titans have climbed out of Tartarus and are fighting the gods across all Greece. You are Themis, Titan of divine law and custom, who kept the oracle at Delphi before Apollo. You will not fight. Both sides claim to be in the right and both have asked you to say so. Icarus has come to Delphi to ask you something.',
+    prompt: 'Both sides want me to say they are in the right. Which of them should I tell the truth to?',
+    opts: [{ id: 'gods', text: 'Tell the world the gods are in the right.' }, { id: 'trial', text: 'Promise the Titans a trial, whoever wins.' }, { id: 'none', text: 'Say nothing. Let the fight decide.' }] },
+  mnemosyne: { name: 'MNEMOSYNE', where: 'AT THE SPRING OF MEMORY, BY THEBES', at: 'thebes', dx: 900, dz: 500, who: 'mnemosyne', title: 'MNEMOSYNE, MEMORY',
+    situation: 'TONIGHT the Titans have climbed out of Tartarus and are fighting the gods across all Greece. You are Mnemosyne, Titan of memory, mother of the nine Muses by Zeus. You climbed out with the others but you will not fight: you remember every age they have done this and how each one ended. You are standing at a spring near Thebes. Icarus has come to you. You know that at dawn every Titan will be turned to stone, you among them, unless someone speaks for you.',
+    prompt: 'I remember every time we have done this. It ends at dawn, in stone. Do you want to know why we keep climbing out?',
+    opts: [{ id: 'why', text: 'Tell me why.' }, { id: 'mercy', text: 'I will speak for you at dawn.' }, { id: 'no', text: 'You climbed out with them. You will be stone with them.' }] },
+};
+const SG_MLEN = 'about six minutes';
+// a place on the map by its name, moved by dx, dz; standing on the ground (or the sea), `up` metres above it
+function sgAt(id, dx = 0, dz = 0, up = 0) { const S = typeof id === 'string' ? GRW.site(id) : id; const x = (S ? S.x : player.pos.x) + dx, z = (S ? S.z : player.pos.z) + dz; return new THREE.Vector3(x, Math.max(GRW.h(x, z), WATER) + up, z); }
+function sgFlat(P, R = 400) { let best = null, bs = 1e9; for (let r = 0; r <= R; r += 40) for (let a = 0; a < 6.283; a += r ? 40 / r : 7) { const x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r, g = GRW.h(x, z); if (g < WATER + 3) continue; let sl = 0; for (let k = 0; k < 6; k++) { const b = k * 1.047; sl = Math.max(sl, Math.abs(GRW.h(x + Math.cos(b) * 9, z + Math.sin(b) * 9) - g)); } const sc = sl + r * 0.004; if (sc < bs) { bs = sc; best = new THREE.Vector3(x, g, z); } if (sl < 0.8 && r > 0) return best; } return best || P.clone(); }
+// the most solid ground near a point: where, of the country within `want` metres round it, most is dry land (the map's Sparta
+// and its cape at Tainaron stand at the water's edge; the woods and the gate of the dead are found inland of them, once)
+const SG_C = {};
+function sgLandNear(P, R, want) { let best = P, bs = -1e9; for (let r = 0; r <= R; r += 250) for (let a = 0; a < 6.283; a += r ? 250 / r : 7) { const x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r; if (GRW.h(x, z) < WATER + 25) continue; let n = 0; for (let k = 0; k < 12; k++) { const b = k * 0.5236; for (const q of [want * 0.5, want]) if (GRW.h(x + Math.cos(b) * q, z + Math.sin(b) * q) > WATER + 8) n++; } const sc = n - r / R * 3; if (sc > bs) { bs = sc; best = new THREE.Vector3(x, 0, z); } } return best; }
+function sgCenter(f) { const F = SG_FRONTS[f]; if (f === 'sky') return new THREE.Vector3(MOUNT.x, Math.max(GRW.h(MOUNT.x, MOUNT.z + F.dz), WATER), MOUNT.z + F.dz);
+  if (f === 'wilds' || f === 'dead') { const c = SG_C[f] ||= sgLandNear(sgAt(F.at, 0, F.dz), f === 'wilds' ? 6000 : 3000, f === 'wilds' ? 900 : 300); return new THREE.Vector3(c.x, Math.max(GRW.h(c.x, c.z), WATER), c.z); }
+  return sgAt(F.at, 0, F.dz); }
+function sgHouse() { return new THREE.Vector3(MOUNT.x, SUMMIT + 3, MOUNT.z + 172 + 14); }
+const sgName = id => (godById[id]?.name || otherById[id]?.name || id).toUpperCase();
+function sgSave() { if (!GRW) return; try { localStorage.setItem(SG_KEY, JSON.stringify({ v: 1, act: SG.act, hour: SG.hour, fronts: SG.fronts, flags: SG.flags, favor: SG.favor, threads: SG.threads.slice(-80), talks: SG.talks })); } catch {} }
+function sgLoad() { try { const s = JSON.parse(localStorage.getItem(SG_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch { return null; } }
+// a thread: what he chose, and what it changed (the Fates keep them; the threads screen reads them back)
+function sgThread(text, fx = '', who = '') { SG.threads.push({ text, fx, who, h: SG.hour, act: SG.act }); toast(`THE FATES TIE A THREAD · ${uiAsc(fx || text).toUpperCase().slice(0, 70)}`); audio.sfx.reveal?.(); }
+function sgFavor(id, n) { if (!id) return; SG.favor[id] = clamp((SG.favor[id] || 0) + n, -5, 5); if (godById[id]) godById[id].favor = (godById[id].favor | 0) + n; }
+const sgKnown = () => SG.threads.slice(-10).map(t => t.fx ? `${t.text} (${t.fx})` : t.text);
+
+// ── lines, said aloud: in the game's own box during play (in the speaker's voice), or as the film's caption during a scene
+function sgLine(who, text, o = {}) {
+  if (!text) return;
+  if (SG.film) { const F = SG.film; F.capName = who ? sgName(who) : ''; F.capText = text; F.capT = 0; sgCapShow(); if (who && who !== 'zeus') fetchVoice(who, text, true, '', 'quick').then(buf => { if (buf && SG.film === F) playVoice(buf); }); else if (who === 'zeus') zeusSpeaks(false); return; }
+  say([{ text, title: who ? sgName(who) : (o.title || ''), voice: who && who !== 'zeus' ? who : undefined, bolt: who === 'zeus' }], '', o.cut !== false);   // (what is said now is what matters: anything still queued is dropped)
+}
+function sgVoice(who, text) { if (!who || !text) return; if (who === 'zeus') { zeusSpeaks(false); return; } fetchVoice(who, text, true, '', 'quick').then(buf => { if (buf) playVoice(buf); }); }
+function sgCapShow() {
+  let c = $('sgCap'); if (!c) { c = document.createElement('div'); c.id = 'sgCap'; c.innerHTML = '<i></i><b></b><em></em>'; document.body.appendChild(c); }
+  const F = SG.film; c.style.opacity = F ? 1 : 0; if (!F) return;
+  c.children[0].textContent = F.title || ''; c.children[1].textContent = F.capName ? `${F.capName} ·` : ''; c.children[2].textContent = F.capText || '';
+}
+
+// ── scenes: a few shots run off one clock. Each shot: the lens from a to b looking at `look` (a point, or a function of the
+//    time), how wide, a title, a line said in someone's voice, and something that happens when the shot begins. He is kept
+//    just behind the lens, so the ground streams in round what is seen. ESC, or two taps, skips the rest.
+function sgFilm(shots, done, title = '') {
+  const p = player, F = { shots, i: -1, t: 0, done, title, capText: '', capName: '', capT: 0, back: { form: p.form } };
+  SG.film = F; SG.cam = true; $('hud').classList.add('hidden'); CONJ.list.filter(T => T.mine).forEach(conjLeave);
+  if (!sgFilm.keys) { sgFilm.keys = true;
+    addEventListener('keydown', e => { if (SG.film && e.code === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); sgFilmSkip(); } }, true);
+    addEventListener('pointerdown', () => { if (SG.film) { const n = performance.now(); if (n - (SG.tapT || -9e9) < 1400) sgFilmSkip(); SG.tapT = n; } }, true); }
+  sgCapShow(); sgFilmShot(0);
+}
+function sgFilmShot(i) {
+  const F = SG.film; if (!F) return; F.i = i; F.t = 0; const S = F.shots[i]; if (!S) return sgFilmEnd();
+  F.capText = S.cap || ''; F.capName = ''; if (S.title !== undefined) F.title = S.title; sgCapShow();
+  try { S.at?.(); } catch (e) { console.warn('saga shot', e); }
+  if (S.line) setTimeout(() => { if (SG.film === F && F.i === i) sgLine(S.line[0], S.line[1]); }, (S.lineAt ?? 0.6) * 1000);
+  const N = F.shots[i + 1]; if (N && N.b) GRW.ready(N.b.x, N.b.z, 2400);
+}
+function sgFilmSkip() { const F = SG.film; if (!F) return; for (let k = F.i + 1; k < F.shots.length; k++) try { F.shots[k].skip?.(); } catch {} sgFilmEnd(true); }
+function sgFilmEnd() {
+  const F = SG.film; if (!F) return; SG.film = null; SG.cam = false; sgCapShow(); stopVoice(); $('hud').classList.remove('hidden');
+  const p = player; p.cine = null; p.speed = Math.max(p.speed, 30); camBlendFrom(1.2);
+  F.done?.();
+}
+function sgFilmTick(dt) {
+  const F = SG.film; if (!F) return; const S = F.shots[F.i]; if (!S) return;
+  F.t += dt; const u = clamp(F.t / S.d, 0, 1), e = u * u * (3 - 2 * u);
+  SG.camP.lerpVectors(S.a, S.b || S.a, e); const L = typeof S.look === 'function' ? S.look(F.t) : S.look; if (L) SG.look.copy(L); SG.fov = S.fov || 50;
+  const p = player, C = SG.camP; p.pos.set(C.x + (C.x - SG.look.x) * 0.02, C.y - 30, C.z + (C.z - SG.look.z) * 0.02); p.speed = 0; p.vy = 0; p.vel.set(0, 0, 0); p.flame = Math.max(p.flame, 0.9); p.fallTop = p.pos.y; p.pitch = 0; p.bank = 0;
+  try { S.tick?.(F.t, dt); } catch (e) { console.warn('saga shot tick', e); }
+  const c = $('sgCap'); if (c) { F.capT += dt; c.style.opacity = clamp(Math.min(F.t / 0.6, (S.d - F.t) / 0.4 + 0.2), 0, 1); }
+  if (F.t >= S.d) sgFilmShot(F.i + 1);
+}
+function sgCam(camera) { if (!SG.cam) return; camera.fov = SG.fov; camera.updateProjectionMatrix(); camera.position.copy(SG.camP); camera.up.set(0, 1, 0); camera.lookAt(SG.look); camera.updateMatrixWorld(); }
+// a shot that looks at one point from a little way off, sliding in toward it
+function sgShot(d, look, from, to, o = {}) { return { d, a: from, b: to, look, ...o }; }
+const sgV = (x, y, z) => new THREE.Vector3(x, y, z);
+function sgOrbit(P, r, h, ang) { return sgV(P.x + Math.cos(ang) * r, P.y + h, P.z + Math.sin(ang) * r); }
+
+// ── a choice: lines offered on the screen, a clock running out (saying nothing is an answer), or anything said or typed to
+//    whoever is asking, who answers in their own voice; the server says which of the offers that was, if any.
+function sgUi() {
+  if ($('sgBoard')) return;
+  const st = document.createElement('style'); st.textContent = `
+  #sgBoard, #sgPick, #sgThreads { position:fixed; z-index:31; font:12px/1.5 Menlo, Consolas, monospace; letter-spacing:.12em; color:var(--ink, #f4ead2); }
+  #sgBoard { left:50%; top:50%; transform:translate(-50%,-50%); width:min(760px, 94vw); background:rgba(8,6,4,.86); padding:12px 14px; display:flex; flex-direction:column; gap:4px; }
+  #sgBoard b, #sgThreads b { font-size:15px; font-weight:400; letter-spacing:.24em; color:#ffd27a; }
+  #sgBoard i, #sgThreads i, #sgPick i { font-style:normal; color:var(--dim, #b8ab90); }
+  #sgBoard button, #sgPick button { display:block; width:100%; text-align:left; background:none; border:0; color:inherit; font:inherit; letter-spacing:inherit; padding:3px 4px; cursor:pointer; touch-action:manipulation; }
+  #sgBoard button.gone { color:#7a6e5e; } #sgBoard button.won { color:#9be0a0; }
+  #sgBoard u, #sgPick u, #sgThreads u { text-decoration:none; color:var(--dim, #b8ab90); font-size:11px; }
+  #sgPick { left:50%; bottom:calc(var(--sb, 0px) + 14px); transform:translateX(-50%); width:min(680px, 94vw); background:rgba(8,6,4,.84); padding:10px 14px; display:flex; flex-direction:column; gap:3px; }
+  #sgPick b { font-weight:400; color:#ffd27a; letter-spacing:.22em; } #sgPick s { text-decoration:none; color:#ff9a4a; letter-spacing:0; }
+  #sgThreads { left:50%; top:50%; transform:translate(-50%,-50%); width:min(760px, 94vw); max-height:86vh; overflow:auto; background:rgba(8,6,4,.9); padding:12px 14px; display:flex; flex-direction:column; gap:3px; }
+  #sgThreads p { margin:0; } #sgThreads p em { font-style:normal; color:#9be0a0; } #sgPick p.re { margin:0; color:#ffe9c8; }
+  #sgCap { position:fixed; left:0; right:0; bottom:10%; text-align:center; pointer-events:none; z-index:41; opacity:0; font:700 clamp(12px,2.2vw,20px) Menlo, Consolas, monospace; letter-spacing:.2em; color:#ffe9c8; text-shadow:0 0 12px #000, 0 2px 0 #000; padding:0 6vw; }
+  #sgCap i { display:block; font-style:normal; font-size:.8em; letter-spacing:.42em; color:#ffb060; margin-bottom:.6em; } #sgCap b { color:#ffd27a; margin-right:.6em; } #sgCap em { font-style:normal; font-weight:400; }
+  @media (orientation: landscape) and (max-height: 520px) { #sgBoard, #sgPick, #sgThreads { font-size:10.5px; line-height:1.35; padding:7px 10px; } #sgBoard button, #sgPick button { padding:1px 3px; }
+    #sgBoard { left:auto; right:calc(var(--sr, 0px) + 8px); top:calc(var(--st, 0px) + 6px); transform:none; width:min(540px, calc(100vw - 236px)); gap:1px; } #sgPick { width:min(640px, calc(100vw - 150px)); left:auto; right:calc(var(--sr, 0px) + 8px); transform:none; } }
+  .sg-hide { display:none !important; }`;
+  document.head.appendChild(st);
+  for (const id of ['sgBoard', 'sgPick', 'sgThreads']) { const el = document.createElement('div'); el.id = id; el.className = 'sg-hide'; document.body.appendChild(el); AUID.ids.push(id); AUID.panels.add(id); }
+  $('sgBoard').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); sgBoardPick(b.dataset.k); });
+  $('sgPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); sgPicked(b.dataset.k, 'tap'); });
+  $('sgThreads').addEventListener('click', e => { e.stopPropagation(); sgThreadsShow(false); });
+  addEventListener('keydown', e => {
+    if (!SG.on || e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey) return;
+    const n = /^Digit([1-9])$/.exec(e.code)?.[1];
+    if (SG.pick && n) { const o = SG.pick.opts[+n - 1]; if (o) { e.preventDefault(); e.stopPropagation(); sgPicked(o.id, 'key'); } return; }
+    if (SG.board && n) { const b = $('sgBoard').querySelectorAll('button')[+n - 1]; if (b) { e.preventDefault(); e.stopPropagation(); sgBoardPick(b.dataset.k); } return; }
+    if (!$('sgThreads').classList.contains('sg-hide') && (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); sgThreadsShow(false); }
+  }, true);
+  if (AUID.roots.length) auidInit();
+}
+function sgAsk(o) {
+  sgUi(); SG.pick = { ...o, t: o.time || 0, t0: o.time || 0, said: 0, waiting: false };
+  const el = $('sgPick'); el.innerHTML = '';
+  const b = document.createElement('b'); b.textContent = o.title || sgName(o.who); el.appendChild(b);
+  if (o.prompt) { const i = document.createElement('i'); i.textContent = o.prompt; el.appendChild(i); }
+  o.opts.forEach((q, k) => { const btn = document.createElement('button'); btn.type = 'button'; btn.dataset.k = q.id; btn.textContent = `${k + 1} · ${q.text}`; el.appendChild(btn); });
+  const s = document.createElement('s'); el.appendChild(s);
+  const u = document.createElement('u'); u.textContent = TOUCH ? 'tap one · or just say it, in your own words' : 'press its number · or say it, or type it (T), in your own words'; el.appendChild(u);
+  el.classList.remove('sg-hide'); sgPickClock(); dlg.queue.length = 0; dlg.cur = null; if (o.prompt && o.say !== false) sgVoice(o.who, o.prompt);   // (the words are on the panel; the voice says them)
+}
+function sgPickClock() { const P = SG.pick, s = $('sgPick')?.querySelector('s'); if (!P || !s) return; if (!P.t0) { s.textContent = P.waiting ? '...' : ''; return; } const n = Math.ceil(clamp(P.t / P.t0, 0, 1) * 24); s.textContent = P.waiting ? `${'.'.repeat(n)}` : `${'#'.repeat(n)}${'-'.repeat(24 - n)}`; }
+function sgPicked(id, how, reply) {
+  const P = SG.pick; if (!P) return; const o = P.opts.find(q => q.id === id) || (id === '_silent' ? { id: '_silent', text: '(he said nothing)' } : null); if (!o) return;
+  SG.pick = null; $('sgPick').classList.add('sg-hide');
+  if (how !== 'said' && o.id !== '_silent') { (SG.hist[P.who] ||= []).push({ role: 'me', text: o.text }); }
+  if (o.fav) for (const [g, n] of Object.entries(o.fav)) sgFavor(g, n);
+  if (o.thread) sgThread(o.thread, o.fx || '', P.who);
+  if (o.flag) Object.assign(SG.flags, o.flag);
+  if (o.reply && !reply) setTimeout(() => sgLine(P.who, o.reply), 300);
+  sgSave(); P.then?.(o.id, o);
+}
+// what he said or typed, while a choice is open (to whoever asked) or in the middle of a mission (to the nearest of the gods there)
+function sgHear(text) {
+  if (!SG.on || !text) return false;
+  const P = SG.pick;
+  if (P) { if (P.waiting) return true; sgTalk(P.who, text, P); return true; }
+  if (!SG.m || SG.film || state !== 'play') return false;
+  const F = SG_FRONTS[SG.m.front]; let who = '', bd = 2500;
+  for (const g of F?.gods || []) { const B = SG.birds.get(g); if (B && B.bird.group.visible) { const d = B.pos.distanceTo(player.pos); if (d < bd) { bd = d; who = g; } } }
+  if (!who) return false; sgTalk(who, text, null); return true;
+}
+async function sgTalk(who, text, P) {
+  const hist = (SG.hist[who] ||= []); hist.push({ role: 'me', text }); if (P) { P.waiting = true; P.said++; sgPickClock(); }
+  const sit = P?.situation || (SG.m ? `TONIGHT the Titans have climbed out of Tartarus and the gods are fighting them across Greece in the shape of enormous birds. You are fighting at ${SG_FRONTS[SG.m.front].where.toLowerCase()} against ${SG_FRONTS[SG.m.front].titans.map(sgName).join(' and ') || 'what is climbing out of the pit'}. Icarus is fighting beside you: ${SG.obj.toLowerCase()}. Answer in the middle of the fight: short.` : 'TONIGHT the Titans have climbed out of Tartarus.');
+  let j = null;
+  try { const r = await fetch('/api/hub?fn=saga', { method: 'POST', headers: authH({ 'Content-Type': 'application/json' }), signal: AbortSignal.timeout(15000),
+    body: JSON.stringify({ who, situation: sit, said: text, history: hist.slice(-9, -1), offers: P ? P.opts.map(q => ({ id: q.id, text: q.text })) : [], name: heroName, known: sgKnown(), favor: SG.favor[who] || 0 }) }); if (r.ok) j = await r.json(); } catch {}
+  if (P && SG.pick !== P) return;
+  let pick = j?.pick || '';
+  if (!j && P) pick = sgGuess(text, P.opts);   // (no answer from the server: the words themselves, if they are plain enough)
+  if (j?.say) hist.push({ role: 'them', text: j.say });
+  if (!P) { if (j?.say) sgLine(who, j.say); return; }
+  if (pick) { sgPicked(pick, 'said', !!j?.say); if (j?.say) sgLine(who, j.say); return; }
+  if (j?.say) { const el = $('sgPick'); let re = el.querySelector('p.re'); if (!re) { re = document.createElement('p'); re.className = 're'; el.insertBefore(re, el.querySelector('button')); } re.textContent = `${sgName(who)} · ${clean(j.say)}`; sgVoice(who, j.say); }   // (answered, but not one of the offers: the answer on the panel, and asked again)
+  { P.waiting = false; { P.t = Math.max(P.t, Math.min(P.t0 || 0, 8)); sgPickClock(); if (!j) toast('SAY ONE OF THEM IN YOUR OWN WORDS, OR TAP ONE'); } }
+}
+function sgGuess(text, opts) {
+  const w = s => new Set(String(s).toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(x => x.length > 3));
+  const said = w(text); let best = '', bn = 0; for (const q of opts) { let n = 0; for (const x of w(q.text)) if (said.has(x)) n++; if (n > bn) { bn = n; best = q.id; } }
+  return bn >= 1 ? best : '';
+}
+function sgPickTick(dt) {
+  const P = SG.pick; if (!P || !P.t0 || P.waiting) return; P.t -= dt; sgPickClock();
+  if (P.t <= 0) sgPicked(P.dflt || '_silent', 'clock');
+}
+
+// ── the threads, read back: everything he chose that changed something, and what it changed
+function sgThreadsShow(on = true) {
+  sgUi(); const el = $('sgThreads'); if (!on) { el.classList.add('sg-hide'); return; }
+  el.innerHTML = ''; const b = document.createElement('b'); b.textContent = 'THE THREADS'; el.appendChild(b);
+  const i = document.createElement('i'); i.textContent = SG.threads.length ? 'what you chose, and what the Fates tied to it' : 'nothing yet: every choice that changes something is kept here'; el.appendChild(i);
+  for (const t of SG.threads) { const p = document.createElement('p'); p.textContent = `<> ${t.text}`; if (t.fx) { const e = document.createElement('em'); e.textContent = `  -> ${t.fx}`; p.appendChild(e); } el.appendChild(p); }
+  const fav = Object.entries(SG.favor).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
+  if (fav.length) { const p = document.createElement('p'); p.textContent = 'THE GODS: ' + fav.map(([g, n]) => `${sgName(g)} ${n > 0 ? '+' + n : n}`).join('  '); el.appendChild(p); }
+  const u = document.createElement('u'); u.textContent = TOUCH ? 'tap to close' : 'esc to close'; el.appendChild(u);
+  el.classList.remove('sg-hide');
+}
+
+// ── the Titans, awake: glowing from the pit, standing at their front, turning on whoever comes near and hurling rock; each
+//    has its own trick (the sea, a blinding light, a quake, a spear). They are beaten down by the gods' blows, by the bolts he
+//    brings Zeus, and by his own fire through the burning cracks in them (the wound: one place at a time, glowing). Beaten,
+//    one goes down on a knee and waits for the dawn like the rest.
+const SG_TRICK = { oceanus: 'sea', tethys: 'sea', hyperion: 'light', theia: 'light', crius: 'quake', coeus: 'quake', phoebe: 'light', iapetus: 'spear', kronos: 'quake' };
+const SG_WOUNDS = [[0, 0.78, 0.14], [-0.32, 0.86, 0], [0.32, 0.86, 0], [0.12, 0.42, 0.12], [-0.12, 0.42, 0.12], [0, 0.58, -0.16]];   // (where on him the crack opens: across, up his height, out from his front; as fractions of how tall he is)
+function sgTitanUp(id, P, hp = 40) {
+  const o = otherById[id]; if (!o) return null;
+  o.sg = { hp, hp0: hp, down: false, rise: 1, atkT: 2 + Math.random() * 2, trickT: 6 + Math.random() * 4, wi: 0, wT: 0, front: '', stag: 0, home: P.clone() };
+  o.x = P.x; o.z = P.z; o.gy = Math.max(terrainAt(P.x, P.z), WATER - 14) - 2; o.stone = false; o.active = false; o.group.visible = true;   // (not active: the game's own way of talking to a colossus is not offered; the saga's is)
+  o.mesh.material.color.setRGB(1.3, 1.02, 0.9); o.mesh.material.emissive.setRGB(0.32, 0.1, 0.02); o.mesh.rotation.x = 0;
+  o.group.position.set(o.x, o.gy, o.z); return o;
+}
+const sgTitanH = o => o.eye / 0.62 * 1.05;   // (how tall he stands: his eye is set a little below the top of him)
+function sgWound(o, out) { const w = SG_WOUNDS[o.sg.wi % SG_WOUNDS.length], H = sgTitanH(o), s = Math.sin(o.yaw), c = Math.cos(o.yaw); out.set(o.x + c * w[0] * H * 0.5 - s * w[2] * H, o.gy + w[1] * H, o.z - s * w[0] * H * 0.5 - c * w[2] * H); return out; }
+function sgTitanHurt(o, n, how) {
+  const S = o?.sg; if (!S || S.down || !(n > 0)) return;
+  S.hp -= n; S.stag = Math.min(1, S.stag + n * 0.08);
+  if (how === 'wound') { S.wi = (S.wi + 1 + (Math.random() * 2 | 0)) % SG_WOUNDS.length; S.wT = 0; }
+  if (S.hp <= 0) sgTitanDown(o);
+}
+function sgTitanDown(o, quiet) {
+  const S = o.sg; if (!S || S.down) return; S.down = true; S.hp = 0;
+  o.mesh.rotation.x = 0.3; o.mesh.material.emissive.setRGB(0.12, 0.03, 0.01);
+  if (!quiet) { shock(o.x, o.gy + 8, o.z, 0xffa040, 160, 1.8); QUAKE.t = 2.6; camShake = Math.max(camShake, 0.8); audio.sfx.thud?.(); for (let i = 0; i < 160; i++) emit(o.x + rnd(14), o.gy + Math.random() * sgTitanH(o) * 0.8, o.z + rnd(14), rnd(10), 2 + Math.random() * 10, rnd(10), 1.2 + Math.random(), pick(EMBER), 2, 2.2);
+    toast(`${sgName(o.id)} IS DOWN · ON HIS KNEE, BURNING, WAITING FOR THE DAWN`); witness(`brought down the Titan ${o.name} on the night the Titans rose`); }
+}
+function sgTitanStone(o) { if (!o) return; o.sg = null; o.stone = true; o.active = true; o.group.visible = true; o.mesh.material.color.setRGB(1, 1, 1); o.mesh.material.emissive.setRGB(0, 0, 0); o.mesh.rotation.x = 0.3; o.group.position.y = o.gy - o.S * 0.1; }
+const _sgw = new THREE.Vector3();
+function sgTitans(dt) {
+  const p = player, P = p.pos, near = state === 'play' && !SG.film && !p.shade;
+  for (const o of titans) { const S = o.sg; if (!S) continue;
+    const dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz);
+    if (S.rise < 1) { S.rise = Math.min(1, S.rise + dt / 7); }
+    o.gy = Math.max(terrainAt(o.x, o.z), WATER - 14) - 2;
+    const sink = (1 - S.rise) * sgTitanH(o) * 1.05, bob = S.down ? 0 : Math.abs(Math.sin(time * 0.8 + o.ang * 3)) * o.S * 0.04;
+    S.stag = Math.max(0, S.stag - dt * 0.6);
+    o.group.position.set(o.x, o.gy - sink + bob - (S.down ? o.S * 0.25 : 0), o.z);
+    if (S.down) { if (Math.random() < 0.3 && d < 4000) emit(o.x + rnd(6), o.gy + Math.random() * sgTitanH(o) * 0.6, o.z + rnd(6), rnd(2), 3 + Math.random() * 4, rnd(2), 1.5, pick(EMBER), 2, 2); continue; }
+    if (S.rise < 1) { if (Math.random() < 0.8) emit(o.x + rnd(o.S), o.gy + 2, o.z + rnd(o.S), rnd(6), 4 + Math.random() * 9, rnd(6), 1.4, pick(EMBER), 2, 2.4); continue; }
+    // whom he faces: him, if he is near; else the nearest of the gods' birds; else the mountain
+    let tx = MOUNT.x, tz = MOUNT.z + 172; if (near && d < 1600) { tx = P.x; tz = P.z; } else { let bd = 2e3; for (const B of SG.birds.values()) if (B.bird.group.visible && B.front === S.front) { const q = Math.hypot(B.pos.x - o.x, B.pos.z - o.z); if (q < bd) { bd = q; tx = B.pos.x; tz = B.pos.z; } } }
+    const want = Math.atan2(-(tx - o.x), -(tz - o.z)); o.yaw += clamp(wrapAngle(want - o.yaw), -0.5 * dt, 0.5 * dt);
+    o.group.rotation.set(Math.sin(time * 0.8 + o.ang * 3) * 0.03 + S.stag * 0.12, o.yaw, Math.cos(time * 0.4 + o.ang * 3) * 0.04 + S.stag * 0.1 * Math.sin(time * 9));
+    if (d > 9000) continue;
+    if (Math.random() < 0.35) emit(o.x + rnd(o.S * 0.6), o.gy + Math.random() * sgTitanH(o), o.z + rnd(o.S * 0.6), rnd(1.5), 1 + Math.random() * 3, rnd(1.5), 1, pick(EMBER), 1, 1.6);
+    // the crack that hurts him: glowing; his fire through it
+    if (SG.step?.k === 'titan' && SG.step.who === o.id) { sgWound(o, _sgw); S.wT += dt;
+      for (let k = 0; k < 3; k++) emit(_sgw.x + rnd(2), _sgw.y + rnd(2), _sgw.z + rnd(2), rnd(3), rnd(3), rnd(3), 0.5, [3.2, 1.6, 0.4], 0, 2.2);
+      if (near && P.distanceTo(_sgw) < (p.form === 'phoenix' ? 11 : 4) && (p.form !== 'phoenix' || p.speed > 18)) { sgTitanHurt(o, 7, 'wound'); burst(_sgw.x, _sgw.y, _sgw.z, 60, 16, 0.9); shock(_sgw.x, _sgw.y, _sgw.z, 0xffd080, 40, 0.9, true); camShake = Math.max(camShake, 0.5); audio.sfx.thud?.(); p.flame = Math.min(1, p.flame + 0.12); } }
+    if (!near || d > 1400 || SG.m?.front !== S.front && SG.act !== 'dawn') continue;
+    // rock, at where he will be
+    if ((S.atkT -= dt) <= 0 && d > 50) { S.atkT = (SG.step?.k === 'titan' ? 3.4 : 5) + Math.random() * 1.5;
+      const H = sgTitanH(o), sx = o.x - Math.sin(o.yaw) * o.S * 0.4, sy = o.gy + H * 0.85, sz = o.z - Math.cos(o.yaw) * o.S * 0.4, v = p.form === 'phoenix' ? _sa.copy(dir3).multiplyScalar(p.speed) : p.vel, Tf = clamp(d / 110, 1.6, 5);
+      const lx = P.x + v.x * Tf + rnd(8), ly = P.y + v.y * Tf + rnd(4), lz = P.z + v.z * Tf + rnd(8), spear = SG_TRICK[o.id] === 'spear' && Math.random() < 0.5;
+      const T2 = spear ? Tf * 0.55 : Tf; MON.rocks.push({ id: ++MON.seq, x: sx, y: sy, z: sz, vx: (lx - sx) / T2, vy: (ly - sy) / T2 + 0.5 * MON_G * T2, vz: (lz - sz) / T2, age: 0, m: null, from: sgName(o.id) }); }
+    // his own trick
+    if ((S.trickT -= dt) <= 0) { S.trickT = 8 + Math.random() * 5; const tr = SG_TRICK[o.id];
+      if (tr === 'sea') { tsunami(o.x + rnd(60), o.z + rnd(60), 1.6); for (let i = 0; i < 90; i++) emit(o.x + rnd(o.S), WATER + 1, o.z + rnd(o.S), rnd(8), 8 + Math.random() * 16, rnd(8), 1.6, [0.7, 0.95, 1.2], -6, 2.4); }
+      else if (tr === 'light') { const k = smoothstep(2200, 300, d); flash = Math.max(flash, 0.7 * k); postMat.uniforms.uFlashCol.value.setRGB(1.2, 1.05, 0.7); skyFlash = Math.max(skyFlash, 0.5 * k); if (k > 0.4 && p.form === 'phoenix') { p.bank += (Math.random() < 0.5 ? -1 : 1) * 0.5 * k; toast(`${sgName(o.id)}'S LIGHT · YOU ARE BLINDED`); } }
+      else if (tr === 'quake') { QUAKE.t = 2; camShake = Math.max(camShake, 0.6 * smoothstep(2000, 200, d)); shock(o.x, o.gy + 2, o.z, 0xff8040, 220, 1.6); if (p.grounded && d < 260) { p.flame -= 0.2 * cjGuard(); p.stagger = 0.8; if (p.flame <= 0.02) { p.flame = 0; die('hit'); } } }
+      else if (tr === 'spear') { S.atkT = 0; } }
+  }
+}
+FOES.push(() => { const a = []; for (const o of titans) { const S = o.sg; if (!S || S.down || S.rise < 1) continue; const H = sgTitanH(o);
+  a.push({ x: o.x, y: o.gy + H * 0.6, z: o.z, r: o.S * 0.5, tag: 'titan', live: () => !!o.sg && !o.sg.down, hurt: n => sgTitanHurt(o, n * 0.4), hold: s => { S.stag = 1; } }); } return a; });
+
+// ── the gods, as great birds of their elements: circling their front, and striking at the Titans there with what they are
+function sgBird(id) {
+  let B = SG.birds.get(id); if (B) return B;
+  const G = godBird('sg:' + id, id); G.bird.group.scale.setScalar(PHX_S * GOD_PHX * 2.6); G.who.value = 1;
+  B = Object.assign(G, { gid: id, front: '', ang: Math.random() * 6.28, castT: 1 + Math.random() * 3, named: -1 }); SG.birds.set(id, B); return B;
+}
+const SG_ELEM = {   // [beam colour, width] of what each one throws, and whether it is a beam at all
+  zeus: [[1.6, 1.8, 2.6], 0], poseidon: [[0.5, 1.4, 2.2], 7], apollo: [[2.8, 2.0, 0.6], 9], artemis: [[1.8, 2.0, 2.4], 2.5], athena: [[1.9, 1.9, 2.0], 3], ares: [[2.8, 0.7, 0.3], 8],
+  hephaestus: [[2.8, 1.2, 0.3], 0], hermes: [[1.6, 2.2, 2.4], 4], demeter: [[0.9, 2.2, 0.6], 6], dionysus: [[1.5, 0.6, 2.2], 5], aphrodite: [[2.6, 1.0, 1.8], 5], hera: [[0.6, 1.0, 2.6], 6], hades: [[0.5, 0.3, 0.9], 10] };
+function sgBeam(a, b, col, w, life, jag = 0) { const R = SG.beams; let k = R.findIndex(x => x.life <= 0); if (k < 0) { if (R.length >= 12) k = 0; else { R.push({}); k = R.length - 1; } } Object.assign(R[k], { a: a.clone(), b: b.clone(), col, w, life, life0: life, jag }); }
+function sgBeams(dt) {
+  if (!SG.rib) SG.rib = makeRibbons(12, 10); const rib = SG.rib;
+  for (let k = 0; k < 12; k++) { const B = SG.beams[k]; rib.clear(k);
+    if (B && B.life > 0) { B.life -= dt; const f = clamp(B.life / B.life0, 0, 1);
+      for (let i = 0; i <= 10; i++) { const t = i / 10, j = B.jag * Math.sin(Math.PI * t); rib.lead(k, lerp(B.a.x, B.b.x, t) + rnd(j), lerp(B.a.y, B.b.y, t) + rnd(j), lerp(B.a.z, B.b.z, t) + rnd(j), 0); }
+      rib.write(k, B.w * (0.4 + 0.6 * f), B.col[0] * f, B.col[1] * f, B.col[2] * f, false); }
+    else rib.write(k, 0, 0, 0, 0, false); }
+  rib.commit();
+}
+const _sgc = new THREE.Vector3();
+// one blow, from the bird at the Titan (or at a point): what it looks like, and what it does
+function sgCast(id, from, o, dmg) {
+  const H = sgTitanH(o), T = _sgc.set(o.x + rnd(o.S * 0.3), o.gy + H * (0.45 + Math.random() * 0.4), o.z + rnd(o.S * 0.3)), E = SG_ELEM[id] || [[2, 2, 2], 4], d = from.distanceTo(T);
+  const fx = (n, c, up = 6, buoy = 2, size = 2.4) => { for (let i = 0; i < n; i++) emit(T.x + rnd(o.S * 0.4), T.y + rnd(o.S * 0.5), T.z + rnd(o.S * 0.4), rnd(up), rnd(up) + up * 0.4, rnd(up), 1 + Math.random(), c, buoy, size); };
+  switch (id) {
+    case 'zeus': strike(T.x, T.y, T.z, 0.9); sgBeam(from, T, E[0], 3, 0.25, 18); break;
+    case 'poseidon': tsunami(o.x + rnd(40), o.z + rnd(40), 1.2); for (let i = 0; i < 70; i++) emit(o.x + rnd(o.S * 0.7), Math.max(WATER, o.gy) + 1, o.z + rnd(o.S * 0.7), rnd(5), 14 + Math.random() * 22, rnd(5), 1.8, [0.7, 1.0, 1.25], -7, 2.8); sgBeam(from, T, E[0], E[1], 0.7, 4); break;
+    case 'apollo': sgBeam(from, T, E[0], E[1], 0.9, 0); fx(50, [3.2, 2.4, 0.8], 7, 1); flash = Math.max(flash, 0.12); break;
+    case 'artemis': for (let k = 0; k < 4; k++) { const a = from.clone().add(_sb.set(rnd(10), rnd(6), rnd(10))); sgBeam(a, T, E[0], E[1], 0.35 + k * 0.08, 0); } fx(24, [2, 2.2, 2.6], 4, 0, 1.6); break;
+    case 'athena': sgBeam(from, T, E[0], E[1], 0.45, 0); for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28; emit(from.x + Math.cos(a) * 12, from.y + rnd(6), from.z + Math.sin(a) * 12, (T.x - from.x) / d * 60 + rnd(8), (T.y - from.y) / d * 60 + rnd(8), (T.z - from.z) / d * 60 + rnd(8), 1.4, [0.8, 0.78, 0.7], 0, 2.2); } shock(T.x, T.y, T.z, 0xe8eef8, 36, 0.8, true); break;
+    case 'ares': sgBeam(from, T, E[0], E[1], 0.6, 6); fx(60, pick(EMBER), 9, 3, 2.6); igniteNear(o.x + rnd(80), o.z + rnd(80), 40, false); break;
+    case 'hephaestus': for (let i = 0; i < 120; i++) emit(o.x + rnd(o.S), o.gy + H * 1.3 + Math.random() * 40, o.z + rnd(o.S), rnd(4), -10 - Math.random() * 14, rnd(4), 2.2, [3, 1.3, 0.3], -1, 2.6); shock(o.x, o.gy + H, o.z, 0xff8a30, 50, 1); break;
+    case 'hermes': driftBlast(T.x, T.y, T.z, 120, 90); for (let i = 0; i < 70; i++) { const a = i / 70 * 6.28 * 3, r = 10 + i * 0.6; emit(o.x + Math.cos(a) * r, o.gy + i * H / 70, o.z + Math.sin(a) * r, -Math.sin(a) * 18, 4, Math.cos(a) * 18, 1.2, [1.8, 2.2, 2.4], 0, 1.8); } sgBeam(from, T, E[0], E[1], 0.4, 8); break;
+    case 'demeter': for (let i = 0; i < 90; i++) { const a = i / 90 * 6.28 * 4, r = o.S * 0.3 + 4; emit(o.x + Math.cos(a) * r, o.gy + i * H * 0.6 / 90, o.z + Math.sin(a) * r, 0, 2, 0, 2.6, [0.5, 1.9, 0.4], 0, 2.4); } QUAKE.t = Math.max(QUAKE.t, 0.8); o.sg.stag = 1; sgBeam(from, T, E[0], E[1], 0.5, 3); break;
+    case 'dionysus': for (let i = 0; i < 70; i++) { const a = Math.random() * 6.28; emit(o.x + Math.cos(a) * o.S * 0.4, o.gy + Math.random() * H * 0.7, o.z + Math.sin(a) * o.S * 0.4, 0, 1.5, 0, 2.2, [1.4, 0.4, 2.0], 0, 2.2); } o.sg.stag = 1; sgBeam(from, T, E[0], E[1], 0.5, 5); break;
+    case 'aphrodite': for (let k = 0; k < 3; k++) setTimeout(() => shock(T.x, T.y, T.z, 0xff7ac0, 30 + k * 18, 0.9, true), k * 180); sgBeam(from, T, E[0], E[1], 0.6, 2); o.sg.atkT += 1.5; break;
+    case 'hera': for (let i = 0; i < 40; i++) { const a = i / 40 * 6.28; emit(T.x + Math.cos(a) * 26, T.y + Math.sin(a) * 26, T.z, 0, 0, 0, 1.4, i % 2 ? [0.5, 1.0, 2.6] : [2.2, 2.0, 0.6], 0, 2); } driftBlast(T.x, T.y, T.z, 80, 60); sgBeam(from, T, E[0], E[1], 0.5, 2); break;
+    case 'hades': for (let i = 0; i < 110; i++) emit(T.x + rnd(o.S * 0.6), T.y + rnd(o.S * 0.6), T.z + rnd(o.S * 0.6), rnd(3), rnd(3), rnd(3), 2.4, [0.08, 0.05, 0.14], -0.5, 3.4); sgBeam(from, T, E[0], E[1], 0.8, 4); break;
+  }
+  if (dmg) sgTitanHurt(o, dmg, 'god');
+}
+function sgBirds(dt) {
+  const p = player, P = p.pos, here = SG.m?.front || (SG.act === 'dawn' ? 'dawn' : '');
+  let slots = null;
+  for (const [id, B] of SG.birds) {
+    const f = B.front; if (!f) { B.bird.group.visible = false; continue; }
+    // whom it circles: the nearest Titan still up at its front, else the front itself (at dawn: Kronos)
+    let tgt = null, bd = 9e9; for (const o of titans) { const S = o.sg; if (!S || S.down || S.rise < 1 || S.front !== f) continue; const q = Math.hypot(o.x - B.pos.x, o.z - B.pos.z); if (q < bd) { bd = q; tgt = o; } }
+    const C = tgt ? _sgc.set(tgt.x, tgt.gy + sgTitanH(tgt), tgt.z) : B.home || (f === 'sky' || f === 'dawn' || f === 'rise' ? _sgc.set(MOUNT.x, SUMMIT + 200, MOUNT.z + 172) : SG_FRONTS[f] ? sgCenter(f).add(_sb.set(0, 280, 0)) : _sgc.set(MOUNT.x, SUMMIT + 200, MOUNT.z + 172));
+    const far = Math.hypot(C.x - P.x, C.z - P.z) > 7000 && f !== here;
+    if (far) { B.bird.group.visible = false; B.pos.set(C.x + Math.cos(B.ang) * 400, C.y + 120, C.z + Math.sin(B.ang) * 400); continue; }
+    if (!B.bird.group.visible) { B.bird.group.visible = true; B.bird.tails.forEach(t => t.ok = false); }
+    if (Math.hypot(B.pos.x - C.x, B.pos.z - C.z) > 2600) { B.pos.set(C.x + Math.cos(B.ang) * 400, C.y + 120, C.z + Math.sin(B.ang) * 400); B.vel.set(0, 0, 0); B.bird.tails.forEach(t => t.ok = false); }   // (new, or sent from far off: there at once)
+    B.ang += dt * (0.16 + (id.length % 3) * 0.03); const r = 340 + (id.charCodeAt(1) % 5) * 40;
+    const tx = C.x + Math.cos(B.ang) * r, ty = Math.max(C.y + 70 + Math.sin(B.ang * 1.7) * 40, Math.max(GRW.h(tx, C.z + Math.sin(B.ang) * r), WATER) + 90), tz = C.z + Math.sin(B.ang) * r;
+    godBirdFly(B, tx, ty, tz, _sa.set(-Math.sin(B.ang) * 60, 0, Math.cos(B.ang) * 60), 140, dt); godBirdPose(B, dt);
+    // its name, written in it, for the ones where he is (as many as there are free names)
+    if (f === here) { if (B.named < 0) { slots ||= sgFreeSlots(); const s = slots.shift(); if (s !== undefined) { B.named = s; B.who.value = whoAlpha(s); nameRow(s, sgName(id)); } } }
+    else if (B.named >= 0) { B.named = -1; B.who.value = 1; }
+    if (tgt && (B.castT -= dt) <= 0 && bd < 1400) { B.castT = 3.2 + Math.random() * 2.6; const duel = SG.step?.k === 'titan' && SG.step.who === tgt.id || SG.act === 'dawn' && SG.step?.k === 'titan';
+      sgCast(id, B.pos, tgt, duel ? 0.7 : 0); }
+  }
+}
+function sgFreeSlots() { const used = new Set(); for (const Q of NET.peers.values()) if (Q.av && Q.s && performance.now() - Q.s.t < 20000) used.add(Q.av.slot); for (const B of SG.birds.values()) if (B.named >= 0) used.add(B.named); return [1, 2, 3, 5, 6, 7, 8].filter(k => !used.has(k)); }
+
+// ── what climbs out with them: the dead of the pit (the Underworld's own, see UD), coming for a place he is holding, or for him
+//    if he is on the ground near them. The bird goes through them like a torch; his burst of fire (nova), a god's gift and what
+//    he calls up all hurt them.
+FOES.push(() => SG.host.filter(u => u.rise >= 0.3 && u.hp > 0).map(u => ({ x: u.x, y: u.gy + 1.1, z: u.z, r: u.big ? 2.2 : 1.2, live: () => SG.host.includes(u) && u.hp > 0, hurt: n => sgHostHurt(u, n), hold: s => { u.holdT = time + s; } })));
+function sgHostAdd(kind, x, z, big) { const u = udGet(kind); Object.assign(u, { x, z, gy: terrainAt(x, z), yaw: Math.random() * 6.28, hp: big ? 6 : UD_K[kind].hp + (SG.hour > 5 ? 1 : 0), rise: 0, cd: 1, ph: Math.random() * 6.3, lunge: 0, kx: 0, kz: 0, big: !!big, sp: 0 }); u.grp.scale.setScalar(big ? 1.9 : 1); u.grp.visible = true; SG.host.push(u); return u; }
+function sgHostGone(u, loud) { const i = SG.host.indexOf(u); if (i < 0) return; SG.host.splice(i, 1); if (loud) { const y = u.gy + 1.1; for (let k = 0; k < 26; k++) emit(u.x + rnd(0.5), y + rnd(0.6), u.z + rnd(0.5), rnd(7), 2 + Math.random() * 7, rnd(7), 0.8 + Math.random() * 0.5, k % 3 ? [0.5, 0.52, 0.4] : pick(COLD), -14); } u.grp.scale.setScalar(1); udFree(u); }
+function sgHostHurt(u, n) { if (!(n > 0) || u.hp <= 0) return; u.hp -= n; if (u.hp <= 0) { if (SG.st) SG.st.kills = (SG.st.kills || 0) + 1; sgHostGone(u, true); } }
+function sgHostClear() { for (const u of [...SG.host]) sgHostGone(u, false); }
+function sgHostTick(dt, H) {   // H: the place they are coming for { x, z, hp }
+  const p = player, mine = state === 'play' && p.form !== 'phoenix' && p.pos.y < terrainAt(p.pos.x, p.pos.z) + 4;
+  for (const u of [...SG.host]) { const K = UD_K[u.kind];
+    if (u.rise < 1) { u.rise = Math.min(1, u.rise + dt / K.rise); u.sp = 0; udPose(u, 0, dt); continue; }
+    let tx = H ? H.x : p.pos.x, tz = H ? H.z : p.pos.z, own = false; if (mine && (p.pos.x - u.x) ** 2 + (p.pos.z - u.z) ** 2 < 30 * 30) { tx = p.pos.x; tz = p.pos.z; own = true; }
+    const dx = tx - u.x, dz = tz - u.z, d = Math.hypot(dx, dz) || 1e-3, reach = own ? K.reach : 4, sp = K.sp * (u.big ? 0.75 : 1) * (1 + SG.hour * 0.03); u.cd -= dt;
+    if (u.holdT > time) u.sp = 0; else if (d > reach) { u.x += dx / d * sp * dt; u.z += dz / d * sp * dt; u.sp = sp; } else { u.sp = 0; if (!own && H && u.cd <= 0) { u.cd = K.cd; u.lunge = 0.4; H.hp -= u.big ? 3 : 1; } }
+    u.yaw = Math.atan2(-dx, -dz); u.gy = terrainAt(u.x, u.z); udPose(u, u.sp > 0 ? clamp(u.sp / 4, 0.3, 1) : 0, dt);
+    const ex = p.pos.x - u.x, ez = p.pos.z - u.z, e = Math.hypot(ex, ez);
+    if (state === 'play' && p.form === 'phoenix' && e < 3.4 + (u.big ? 1.5 : 0) && Math.abs(p.pos.y - u.gy - 1) < 4.5 && p.speed > 18) { sgHostHurt(u, 99); continue; }
+    if (mine && e < K.reach * (u.big ? 1.6 : 1) && !(CONJ.wardT > time) && time > (SG.hurtT || 0)) { SG.hurtT = time + 0.45; u.lunge = 0.4; p.flame = Math.max(0, p.flame - K.hit * (u.big ? 2 : 1.1) * cjGuard()); camShake = Math.max(camShake, 0.4); audio.sfx.thud?.(); if (p.flame <= 0.02) die('undead'); }
+  }
+}
+function sgNova(P) { for (const u of [...SG.host]) { const d = Math.hypot(u.x - P.x, u.z - P.z); if (d < 10 && u.rise >= 0.3) sgHostHurt(u, d < 4.5 ? 2 : 1); } for (const o of titans) if (o.sg && !o.sg.down && SG.step?.k === 'titan' && SG.step.who === o.id && P.distanceTo(sgWound(o, _sgw)) < 30) sgTitanHurt(o, 3, 'nova'); }
+
+// ── people of the country to be brought out: small, standing by what is burning, waving; he swoops low to take them up
+//    (three at a time) and brings them down where it is safe
+const SG_FOLK_LOOKS = [{ robe: '#8a6a4a', trim: '#d8c8a0', skin: '#c8a080', hair: '#2a1c18' }, { robe: '#5a6a7a', trim: '#e8dcc0', skin: '#b88a68', hair: '#1a1410' }, { robe: '#9a5a3a', trim: '#e0c890', skin: '#d0a888', hair: '#4a3020' }, { robe: '#d8d0c0', trim: '#7a4a2a', skin: '#a87a58', hair: '#202020' }];
+function sgFolkAdd(x, z) {
+  let F = SG.folk.find(f => !f.on); if (!F) { const look = divine(pick(SG_FOLK_LOOKS)), mesh = robedMesh(look); mesh.scale.setScalar(MAN_H / DIVINE_H); const g = new THREE.Group(); g.add(mesh); scene.add(g); F = { g, mesh }; SG.folk.push(F); }
+  Object.assign(F, { on: true, x, z, gy: Math.max(terrainAt(x, z), WATER), got: false, ph: Math.random() * 6 }); F.g.visible = true; F.g.position.set(x, F.gy, z); return F;
+}
+function sgFolkClear() { for (const F of SG.folk) { F.on = false; F.g.visible = false; } SG.held = 0; }
+// ── fires he is to put out (with what Demeter gives him), each a column of flame until it is
+function sgFireAdd(x, z) { const f = { x, z, gy: Math.max(terrainAt(x, z), WATER), on: true }; SG.fires.push(f); igniteNear(x, z, 60, false); return f; }
+function sgFires(dt) { for (const f of SG.fires) { if (!f.on) continue; if (player.pos.distanceToSquared(_sgw.set(f.x, f.gy, f.z)) > 6000 * 6000) continue; for (let k = 0; k < 4; k++) emit(f.x + rnd(14), f.gy + 1 + Math.random() * 6, f.z + rnd(14), rnd(3), 6 + Math.random() * 12, rnd(3), 1.2 + Math.random(), k % 3 ? [2.8, 1.25, 0.35] : [3.4, 2.1, 0.7], 3.5, 6 + Math.random() * 6); } }
+// ── a ring to fly through (the crest of Poseidon's wave, a gate of wind): one shown where he is to go, a smaller one after it
+function sgRingMesh() {
+  if (SG.ring) return SG.ring; const mk = (r, c) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.07, 6, 28), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; scene.add(m); return m; };
+  return SG.ring = { a: mk(1, 0x9fe8ff), b: mk(1, 0x5aa8c8) };
+}
+// ── marks over things: what to take, where to bring it, who to save
+function sgMark(i, P, show, glyph, label) {
+  while (SG.mk.length <= i) { const el = document.createElement('div'); el.className = 'mk wp'; el.innerHTML = '<b>!</b><span></span>'; el.style.display = 'none'; el.style.color = '#ffd27a'; $('markers').appendChild(el); SG.mk.push(el); }
+  const d = P ? Math.hypot(player.pos.x - P.x, player.pos.z - P.z) : 0; placeMarker(SG.mk[i], P?.x || 0, P?.y || 0, P?.z || 0, !!show && !!P && state === 'play' && !SG.film, glyph, label ? `${label}${d > 120 ? ' · ' + fmtDist(d).toUpperCase() : ''}` : '', true);
+}
+function sgMarksOff(from = 0) { for (let i = from; i < SG.mk.length; i++) SG.mk[i].style.display = 'none'; }
+
+// ── the steps a mission is made of. Each: start (once), tick (each frame: 'win', 'fail' or nothing), and what the line at the
+//    top left says. Places are functions, worked out when the step begins (the map must be there).
+const sgBirdP = id => { const B = SG.birds.get(id); return B ? B.pos : null; };
+const sgPt = (q, st) => typeof q === 'function' ? q(st) : typeof q === 'string' && q.startsWith('god:') ? sgBirdP(q.slice(4)) : q;
+const sgNear = (P, r, hr = r) => !!P && Math.hypot(player.pos.x - P.x, player.pos.z - P.z) < hr && Math.abs(player.pos.y - P.y) < r * 2.2 + 40;
+const SG_ITEM = { bolt: ['THE BOLT', [1.8, 2.0, 3.0]], weapon: ['WHAT HEPHAESTUS MADE', [3, 1.5, 0.4]], rain: ['THE RAIN', [0.6, 1.2, 2.6]], stone: ['THE STONE', [1.2, 1.0, 0.8]] };
+const SG_STEP = {
+  say: { start(s, st) { sgLine(s.who, s.text); st.d = s.t ?? clamp(s.text.length / 16, 3, 7); }, tick(s, st) { return st.t >= st.d ? 'win' : 0; } },
+  do: { start(s, st) { try { s.f(st); } catch (e) { console.warn('saga do', e); } }, tick() { return 'win'; } },
+  wait: { start(s, st) { if (s.text) sgLine(s.who, s.text); }, tick(s, st) { return st.t >= s.t ? 'win' : 0; } },
+  film: { start(s, st) { sgFilm(s.shots(), () => { st.done = true; }, s.title || ''); }, tick(s, st) { return st.done ? 'win' : 0; } },
+  ask: { start(s, st) { sgAsk({ ...s, then: (id, o) => { st.done = true; st.pick = id; s.after?.(id, o); } }); }, tick(s, st) { return st.done ? 'win' : 0; } },
+  go: { start(s, st) { st.P = sgPt(s.to, st); }, tick(s, st) { sgMark(0, st.P, true, '>', s.label || 'GO'); return sgNear(st.P, s.r || 160) ? 'win' : 0; } },
+  carry: {
+    start(s, st) { st.n = 0; st.got = false; st.from = s.from; },
+    tick(s, st, dt) {
+      const p = player, F = sgPt(s.from, st), I = SG_ITEM[s.item] || ['IT', [2, 2, 2]], targets = Array.isArray(s.to) ? s.to : [s.to], T = sgPt(targets[Math.min(st.n, targets.length - 1)], st);
+      if (!st.got && sgNear(F, s.fromR || (String(s.from).startsWith('god:') ? 70 : 45))) { st.got = true; toast(`YOU HAVE ${I[0]} · BRING IT ${s.toName || ''}`.trim()); audio.sfx.halo?.(); }
+      if (st.got) { for (let k = 0; k < 3; k++) emit(p.pos.x + rnd(2.5), p.pos.y + rnd(2), p.pos.z + rnd(2.5), rnd(2), rnd(2), rnd(2), 0.5, I[1], 0, 1.8);
+        if (sgNear(T, s.toR || (typeof targets[0] === 'string' ? 75 : 60))) { st.got = false; st.n++; burst(p.pos.x, p.pos.y, p.pos.z, 50, 14, 0.8); try { s.each?.(st.n, T); } catch (e) { console.warn(e); } if (st.n >= s.n) return 'win'; toast(`${st.n} OF ${s.n}`); } }
+      sgMark(0, F, !st.got, '+', s.fromName || 'TAKE IT'); sgMark(1, T, st.got, '>', s.toName || 'BRING IT HERE');
+      SG.obj2 = `${st.n} OF ${s.n}${s.time ? ' · ' + Math.max(0, Math.ceil(s.time - st.t)) + 'S' : ''}`;
+      return s.time && st.t > s.time ? 'fail' : 0;
+    } },
+  rescue: {
+    start(s, st) { const C = sgPt(s.around, st); st.safe = sgPt(s.safe, st); st.saved = 0; SG.held = 0; st.list = [];
+      for (let i = 0, tries = 0; i < s.n && tries < 300; tries++) { const a = Math.random() * 6.28, r = (0.25 + Math.random() * 0.75) * (s.spread || 500), x = C.x + Math.cos(a) * r, z = C.z + Math.sin(a) * r, g = terrainAt(x, z);
+        if (g < WATER + 1.5 || Math.abs(terrainAt(x + 3, z) - g) + Math.abs(terrainAt(x, z + 3) - g) > 3.5) continue; st.list.push(sgFolkAdd(x, z)); i++; } st.n = st.list.length || 1; },
+    tick(s, st, dt) {
+      const p = player, P = p.pos, cap = s.cap || 3;
+      for (const F of st.list) { if (!F.on || F.got) continue; F.ph += dt * 6; F.mesh.rotation.y = Math.sin(F.ph) * 0.4; F.g.position.y = F.gy + Math.abs(Math.sin(F.ph)) * 0.15;
+        if (Math.random() < 0.3) emit(F.x + rnd(6) + 5, F.gy + 1 + Math.random() * 3, F.z + rnd(6), rnd(1.5), 3 + Math.random() * 5, rnd(1.5), 1, pick(EMBER), 3, 3);
+        const h = Math.hypot(P.x - F.x, P.z - F.z); if (SG.held < cap && (p.form === 'phoenix' ? h < 18 && P.y < F.gy + 32 : h < 3)) { F.got = true; F.g.visible = false; SG.held++; burst(F.x, F.gy + 1, F.z, 30, 8, 0.6); toast(`YOU HAVE ${SG.held} OF THEM${SG.held >= cap ? ' · AS MANY AS YOU CAN CARRY' : ''} · TO SAFETY`); audio.sfx.halo?.(); } }
+      if (SG.held > 0 && sgNear(st.safe, 90, 110)) { st.saved += SG.held; SG.held = 0; shock(st.safe.x, st.safe.y + 2, st.safe.z, 0xffe0a0, 40, 1); toast(`${st.saved} OF ${st.n} BROUGHT OUT`); if (st.saved >= st.n) return 'win'; }
+      const left = st.list.filter(F => F.on && !F.got).sort((a, b) => Math.hypot(P.x - a.x, P.z - a.z) - Math.hypot(P.x - b.x, P.z - b.z));
+      for (let i = 0; i < 3; i++) { const F = left[i]; sgMark(i, F ? _sgw.set(F.x, F.gy + 4, F.z).clone() : null, !!F && SG.held < cap, '!', 'SOMEONE'); }
+      sgMark(3, st.safe, SG.held > 0, '>', s.safeName || 'SAFE');
+      SG.obj2 = `${st.saved} OF ${st.n} OUT · CARRYING ${SG.held}${s.time ? ' · ' + Math.max(0, Math.ceil(s.time - st.t)) + 'S' : ''}`;
+      return s.time && st.t > s.time ? (st.saved >= Math.ceil(st.n * 0.6) ? 'win' : 'fail') : 0;
+    },
+    end(s, st) { sgFolkClear(); } },
+  hold: {
+    start(s, st) { const C = sgPt(s.at, st); st.H = { x: C.x, z: C.z, y: C.y, hp: s.hp || 100, hp0: s.hp || 100 }; st.kills = 0; st.spawnT = 2; udGeo(); UD.mat.emissive.setRGB(0.17, 0.24, 0.21); },
+    tick(s, st, dt) {
+      const H = st.H, kinds = s.kinds || ['skeleton', 'zombie', 'hound'], cap = TOUCH ? 16 : 26;
+      if (SG.host.length < cap && (st.spawnT -= dt) <= 0) { st.spawnT = 0.5 + Math.random() * 0.5;
+        for (let k = 0; k < 20; k++) { const a = Math.random() * 6.283, d = 45 + Math.random() * (60 + k * 6), x = H.x + Math.cos(a) * d, z = H.z + Math.sin(a) * d, gy = terrainAt(x, z); if (gy < WATER + 0.6 || Math.abs(terrainAt(x + 2, z) - gy) + Math.abs(terrainAt(x, z + 2) - gy) > 4) continue;
+          sgHostAdd(pick(kinds), x, z, st.t > 60 && Math.random() < 0.1); break; } }
+      sgHostTick(dt, H);
+      for (let i = 0; i < 2; i++) emit(H.x + rnd(1.5), H.y + 0.3 + Math.random() * 1.2, H.z + rnd(1.5), rnd(0.7), 2 + Math.random() * 3.5, rnd(0.7), 0.6, pick(EMBER), 3, 0.9);
+      const n = Math.ceil(clamp(H.hp / H.hp0, 0, 1) * 10); sgMark(0, _sgw.set(H.x, H.y + 10, H.z).clone(), true, '*', `${s.what || 'HOLD IT'} ${'#'.repeat(n)}${'-'.repeat(10 - n)}`);
+      SG.obj2 = `${st.kills} OF ${s.kills} SENT BACK · ${Math.max(0, Math.ceil(s.time - st.t))}S`;
+      if (H.hp <= 0) return 'fail'; return st.kills >= s.kills || st.t >= s.time ? 'win' : 0;
+    },
+    end() { sgHostClear(); } },
+  titan: {
+    start(s, st) { const o = otherById[s.who]; st.o = o; if (o?.sg) { const k = SG.flags.armed ? 0.85 : 1; o.sg.hp = o.sg.hp0 = Math.round((typeof s.hp === 'function' ? s.hp() : s.hp) * k); o.sg.down = false; } toast(`${sgName(s.who)} · FLY THROUGH THE CRACKS THAT BURN IN HIM`); },
+    tick(s, st) { const o = st.o; if (!o?.sg || o.sg.down) return 'win'; const n = Math.ceil(clamp(o.sg.hp / o.sg.hp0, 0, 1) * 14);
+      sgMark(0, _sgw.set(o.x, o.gy + sgTitanH(o) + 20, o.z).clone(), true, '!', `${sgName(o.id)} ${'#'.repeat(n)}${'-'.repeat(14 - n)}`); sgMark(1, sgWound(o, new THREE.Vector3()), true, '+', 'THE CRACK');
+      SG.obj2 = `${Math.ceil(o.sg.hp)} LEFT IN HIM${s.time ? ' · ' + Math.max(0, Math.ceil(s.time - st.t)) + 'S' : ''}`; return s.time && st.t > s.time ? 'fail' : 0; } },
+  rings: {
+    start(s, st) { st.path = s.path(st); st.i = 0; sgRingMesh(); },
+    tick(s, st) { const R = SG.ring, A = st.path[st.i], B = st.path[st.i + 1], r = s.r || 26;
+      R.a.visible = !!A && !SG.film; R.b.visible = !!B && !SG.film;
+      if (A) { R.a.position.copy(A); R.a.scale.setScalar(r); R.a.lookAt(B || player.pos); R.a.rotation.z += 0.02; } if (B) { R.b.position.copy(B); R.b.scale.setScalar(r * 0.6); R.b.lookAt(st.path[st.i + 2] || A); }
+      sgMark(0, A, true, 'O', 'THROUGH'); if (A && player.pos.distanceTo(A) < r * 1.15) { st.i++; shock(A.x, A.y, A.z, 0x9fe8ff, r * 1.4, 0.6, true); (audio.sfx.ring || audio.sfx.halo)?.(); if (st.i >= st.path.length) { R.a.visible = R.b.visible = false; return 'win'; } }
+      SG.obj2 = `${st.i} OF ${st.path.length}${s.time ? ' · ' + Math.max(0, Math.ceil(s.time - st.t)) + 'S' : ''}`; return s.time && st.t > s.time ? 'fail' : 0; },
+    end() { if (SG.ring) SG.ring.a.visible = SG.ring.b.visible = false; } },
+  touch: {
+    start(s, st) { st.pts = s.pts(st); st.done = st.pts.map(() => false); st.n = 0; },
+    tick(s, st, dt) { const r = s.r || 30;
+      st.pts.forEach((P, i) => { if (st.done[i]) return; if (s.glow) for (let k = 0; k < 2; k++) emit(P.x + rnd(r * 0.4), P.y + rnd(r * 0.4), P.z + rnd(r * 0.4), rnd(2), rnd(2), rnd(2), 0.8, s.glow, 0, 3);
+        if (player.pos.distanceTo(P) < r) { st.done[i] = true; st.n++; shock(P.x, P.y, P.z, 0xffe0a0, r * 1.6, 0.9, true); burst(P.x, P.y, P.z, 60, 12, 0.8); try { s.each?.(st.n, P); } catch (e) { console.warn(e); } toast(`${st.n} OF ${st.pts.length}`); } });
+      const left = st.pts.map((P, i) => [P, i]).filter(([, i]) => !st.done[i]).sort((a, b) => player.pos.distanceTo(a[0]) - player.pos.distanceTo(b[0]));
+      for (let i = 0; i < 3; i++) sgMark(i, left[i]?.[0], !!left[i], '+', s.label || 'HERE');
+      SG.obj2 = `${st.n} OF ${st.pts.length}${s.time ? ' · ' + Math.max(0, Math.ceil(s.time - st.t)) + 'S' : ''}`;
+      if (st.n >= st.pts.length) return 'win'; return s.time && st.t > s.time ? 'fail' : 0; } },
+  douse: {
+    start(s, st) { st.fires = s.fires(st).map(P => sgFireAdd(P.x, P.z)); st.got = false; st.n = 0; },
+    tick(s, st) { const F = sgPt(s.from, st);
+      if (!st.got && sgNear(F, 75)) { st.got = true; toast('YOU HAVE THE RAIN · TAKE IT TO A FIRE'); audio.sfx.halo?.(); }
+      if (st.got) { const p = player; for (let k = 0; k < 3; k++) emit(p.pos.x + rnd(3), p.pos.y + rnd(2), p.pos.z + rnd(3), rnd(1), -2 - Math.random() * 4, rnd(1), 0.6, [0.6, 1.2, 2.6], -2, 1.6);
+        for (const f of st.fires) if (f.on && Math.hypot(p.pos.x - f.x, p.pos.z - f.z) < 80 && p.pos.y < f.gy + 220) { f.on = false; st.got = false; st.n++; for (let i = 0; i < 160; i++) emit(f.x + rnd(20), f.gy + 2 + Math.random() * 10, f.z + rnd(20), rnd(3), 6 + Math.random() * 10, rnd(3), 2, [0.85, 0.88, 0.9], 4, 5); toast(`${st.n} OF ${st.fires.length} OUT`); break; } }
+      const left = st.fires.filter(f => f.on).sort((a, b) => Math.hypot(player.pos.x - a.x, player.pos.z - a.z) - Math.hypot(player.pos.x - b.x, player.pos.z - b.z));
+      sgMark(0, F, !st.got, '+', 'DEMETER · THE RAIN'); for (let i = 0; i < 2; i++) sgMark(1 + i, left[i] ? _sgw.set(left[i].x, left[i].gy + 20, left[i].z).clone() : null, st.got && !!left[i], '*', 'FIRE');
+      SG.obj2 = `${st.n} OF ${st.fires.length} OUT${s.time ? ' · ' + Math.max(0, Math.ceil(s.time - st.t)) + 'S' : ''}`;
+      if (st.n >= st.fires.length) return 'win'; return s.time && st.t > s.time ? (st.n >= st.fires.length - 2 ? 'win' : 'fail') : 0; },
+    end(s, st) { for (const f of st.fires || []) f.on = false; SG.fires = SG.fires.filter(f => f.on); } },
+};
+
+// ── the missions, front by front (each: what it is called, who sends him, its steps, what winning it changes)
+const SG_M = {};
+const sgMis = (id, front, name, steps, o = {}) => { SG_M[id] = { id, front, name, steps, ...o }; };
+const sgFrontP = (f, dx = 0, dz = 0, up = 0) => () => { const C = sgCenter(f); return new THREE.Vector3(C.x + dx, Math.max(GRW.h(C.x + dx, C.z + dz), WATER) + up, C.z + dz); };
+function sgRingPath(C, n, w, h, ang) { const out = []; for (let i = 0; i < n; i++) { const u = i / (n - 1) - 0.5, x = C.x + Math.cos(ang) * u * w + Math.sin(ang) * Math.sin(u * 3.1) * 140, z = C.z + Math.sin(ang) * u * w - Math.cos(ang) * Math.sin(u * 3.1) * 140; out.push(new THREE.Vector3(x, Math.max(GRW.h(x, z), WATER) + h + Math.sin(i * 1.3) * 18, z)); } return out; }
+function sgSpread(C, n, r0, r1, up, land) { const out = []; for (let i = 0, t = 0; i < n && t < 400; t++) { const a = i / n * 6.28 + Math.random() * 0.8, r = r0 + Math.random() * (r1 - r0), x = C.x + Math.cos(a) * r, z = C.z + Math.sin(a) * r, g = Math.max(GRW.h(x, z), WATER); if (land && g < WATER + 2) continue; out.push(new THREE.Vector3(x, g + up, z)); i++; } return out; }
+const sgAnvil = () => { const x = MOUNT.x + MOUNT.R * 0.42, z = MOUNT.z + 172 + MOUNT.R * 0.15; return new THREE.Vector3(x, Math.max(GRW.h(x, z), WATER) + 12, z); };
+// the sea
+sgMis('wave', 'sea', 'TURN THE WAVE', [
+  { k: 'say', who: 'poseidon', text: 'Oceanus is lifting the whole sea at Knossos. Ride my current across the face of it, and the wave breaks on itself.' },
+  { k: 'rings', path: () => sgRingPath(sgAt('amnisos', 0, -700), 9, 2600, 34, 0), r: 28, time: 170, obj: 'RIDE POSEIDON\'S CURRENT ACROSS THE WAVE' },
+  { k: 'do', f: () => { const A = sgAt('amnisos', 0, -500); for (let i = 0; i < 3; i++) setTimeout(() => tsunami(A.x + rnd(600), A.z, 2), i * 600); camShake = Math.max(camShake, 0.6); } },
+  { k: 'say', who: 'poseidon', text: 'It broke. Now the beach. There are people still down there.' },
+  { k: 'rescue', around: () => sgAt('amnisos', 0, 120), n: 5, spread: 420, safe: () => sgAt('knossos', 0, 0, 6), safeName: 'KNOSSOS', time: 260, obj: 'BRING THE FISHERMEN UP TO KNOSSOS' },
+], { gods: ['poseidon'] });
+sgMis('serpents', 'sea', 'THE SERPENTS OF THE DEEP', [
+  { k: 'say', who: 'aphrodite', text: 'Tethys has sent her children up the harbour. Keep them off the ships till I can do something about her.' },
+  { k: 'hold', at: () => sgAt('amnisos', 0, 60), kills: 26, time: 210, what: 'THE SHIPS', kinds: ['hound', 'zombie'], obj: 'HOLD THE HARBOUR AT AMNISOS' },
+  { k: 'ask', who: 'aphrodite', time: 14, dflt: 'fight', prompt: 'Tethys is weeping. She never wanted this, Oceanus brought her. I can charm her out of the fight. Shall I?',
+    situation: 'TONIGHT the Titans have climbed out of Tartarus. You are Aphrodite, fighting as a great bird of foam and charm off Amnisos on Crete beside Poseidon, against Oceanus and his wife Tethys. Tethys is weeping; you believe you can charm her out of the fight and send her home, which Poseidon would hate. You are asking Icarus whether to do it.',
+    opts: [{ id: 'charm', text: 'Do it. Let her go home.', fav: { aphrodite: 1, poseidon: -1 }, flag: { tethys: 'gone' }, thread: 'You let Aphrodite charm Tethys out of the war', fx: 'Tethys goes home; she will not be stone at dawn' },
+      { id: 'fight', text: 'No. She came up with them.', fav: { poseidon: 1 }, flag: { tethys: 'fight' }, thread: 'You would not spare Tethys', fx: 'Tethys fights on beside Oceanus' }],
+    after: id => { if (id === 'charm') { const o = otherById.tethys; if (o?.sg) { for (let i = 0; i < 4; i++) setTimeout(() => shock(o.x, o.gy + 30, o.z, 0xff7ac0, 60 + i * 30, 1, true), i * 250); setTimeout(() => { o.sg = null; o.group.visible = false; }, 1400); } } } },
+], { gods: ['aphrodite'] });
+sgMis('oceanus', 'sea', 'OCEANUS', [
+  { k: 'say', who: 'poseidon', text: 'He is mine, and I cannot get near him for the water he throws. Burn his cracks open, and I will finish it.' },
+  { k: 'titan', who: 'oceanus', hp: () => SG.flags.tethys === 'gone' ? 34 : 44, time: 300, obj: 'BRING DOWN OCEANUS' },
+  { k: 'do', f: () => { const t = otherById.tethys; if (t?.sg && !t.sg.down) sgTitanDown(t, true); } },
+  { k: 'say', who: 'poseidon', text: 'Down. The sea is mine again. Go where you are needed.' },
+], { gods: ['poseidon', 'aphrodite'] });
+// the sky
+sgMis('bolts', 'sky', 'THE CYCLOPES\' BOLTS', [
+  { k: 'say', who: 'zeus', text: 'My bolts are at the Cyclopes\' anvil on the shoulder of the mountain. Bring them to me. Five.' },
+  { k: 'carry', from: sgAnvil, fromName: 'THE ANVIL', to: 'god:zeus', toName: 'TO ZEUS', n: 5, item: 'bolt', time: 330, obj: 'CARRY ZEUS HIS BOLTS FROM THE ANVIL',
+    each: () => { const o = otherById.hyperion, B = SG.birds.get('zeus'); if (o?.sg && B) { sgCast('zeus', B.pos, o, 4); strike(o.x + rnd(30), o.gy + sgTitanH(o) * 0.5, o.z + rnd(30), 1); } } },
+  { k: 'say', who: 'zeus', text: 'Good. Now they know whose sky it is.' },
+], { gods: ['zeus'] });
+sgMis('light', 'sky', 'THE BLINDING LIGHT', [
+  { k: 'say', who: 'apollo', text: 'Theia has hung lights in the sky round the mountain. Put them out, or none of us can see to fight.' },
+  { k: 'touch', pts: () => sgSpread(sgCenter('sky'), 5, 500, 1300, 320, false), r: 34, glow: [3, 2.6, 1.6], label: 'A LIGHT', time: 230, obj: 'PUT OUT THEIA\'S LIGHTS', each: () => { flash = Math.max(flash, 0.25); } },
+  { k: 'ask', who: 'apollo', time: 14, dflt: 'storm', prompt: 'My father wants to drown them in storm. I would burn them with the sun. Whose way do we fight?',
+    situation: 'TONIGHT the Titans have climbed out of Tartarus. You are Apollo, fighting as a great bird of the sun over Olympus beside your father Zeus, against Hyperion and Theia, Titans of light. Zeus wants storm; you want to burn them with the sun. You are asking Icarus to choose, and you want him to choose you.',
+    opts: [{ id: 'storm', text: 'Your father\'s storm.', fav: { zeus: 1, apollo: -1 }, flag: { sky: 'storm' }, thread: 'You chose Zeus\'s storm over Apollo\'s sun', fx: 'the sky is fought in rain' },
+      { id: 'sun', text: 'Your sun.', fav: { apollo: 1, zeus: -1 }, flag: { sky: 'sun' }, thread: 'You chose Apollo\'s sun over his father\'s storm', fx: 'Apollo burns the clouds off the mountain' }],
+    after: id => { storm = id === 'storm' ? 0.65 : 0.05; } },
+], { gods: ['apollo'] });
+sgMis('hyperion', 'sky', 'HYPERION', [
+  { k: 'say', who: 'apollo', text: 'Hyperion. He was the sun before any of us. Get into the cracks of him; my father will do the rest.' },
+  { k: 'titan', who: 'hyperion', hp: 46, time: 300, obj: 'BRING DOWN HYPERION' },
+  { k: 'do', f: () => { const t = otherById.theia; if (t?.sg && !t.sg.down) sgTitanDown(t, true); } },
+  { k: 'say', who: 'zeus', text: 'The sky is held. Go on, boy.' },
+], { gods: ['zeus', 'apollo'] });
+// the forge
+sgMis('bellows', 'forge', 'HOLD THE FORGE', [
+  { k: 'say', who: 'hephaestus', text: 'Crius wants my fire. Keep his dead off the forge while I work. I will not stop the bellows for anyone.' },
+  { k: 'hold', at: () => sgAt('lemnos', 0, 40), kills: 24, time: 200, what: 'THE FORGE', obj: 'HOLD HEPHAESTUS\'S FORGE' },
+  { k: 'say', who: 'hephaestus', text: 'Fire is still lit. Good.' },
+], { gods: ['hephaestus'] });
+sgMis('arms', 'forge', 'ARM THE GODS', [
+  { k: 'say', who: 'hermes', text: 'He has made what they all need. Hand it up to me, piece by piece, and I will run it to every front before the hour turns.' },
+  { k: 'carry', from: () => sgAt('lemnos', 0, 40, 8), fromName: 'THE FORGE', to: 'god:hermes', toName: 'TO HERMES', n: 4, item: 'weapon', time: 270, obj: 'HAND THE WEAPONS UP TO HERMES' },
+  { k: 'do', f: () => { SG.flags.armed = true; sgThread('You armed the gods from Hephaestus\'s forge', 'every front loses less ground each hour, and the Titans take more from your fire'); } },
+], { gods: ['hermes', 'hephaestus'] });
+sgMis('crius', 'forge', 'CRIUS', [
+  { k: 'say', who: 'hephaestus', text: 'Crius. The ram. He hits like my hammer and thinks like it too. Burn him open.' },
+  { k: 'titan', who: 'crius', hp: 44, time: 300, obj: 'BRING DOWN CRIUS' },
+  { k: 'say', who: 'hermes', text: 'Lemnos is ours. I will tell the others.' },
+], { gods: ['hephaestus', 'hermes'] });
+// the wilds
+sgMis('fires', 'wilds', 'THE BURNING WOODS', [
+  { k: 'say', who: 'demeter', text: 'They have set my woods alight. I will give you rain. You carry it. I cannot be in six places.' },
+  { k: 'douse', from: 'god:demeter', fires: () => sgSpread(sgCenter('wilds'), 6, 300, 1100, 0, true), time: 340, obj: 'CARRY DEMETER\'S RAIN TO THE FIRES' },
+  { k: 'say', who: 'demeter', text: 'Some of it will grow back. Thank you.' },
+], { gods: ['demeter'] });
+sgMis('villages', 'wilds', 'BRING THEM OUT', [
+  { k: 'say', who: 'artemis', text: 'There are people in the hills with nowhere to run. Bring them to the citadel. I will keep the hounds off you.' },
+  { k: 'rescue', around: sgFrontP('wilds'), n: 6, spread: 900, safe: () => { const q = sgFlat(sgAt('sparta'), 900); q.y += 6; return q; }, safeName: 'SPARTA', time: 300, obj: 'BRING THE HILL PEOPLE TO SPARTA' },
+], { gods: ['artemis'] });
+sgMis('hounds', 'wilds', 'PHOEBE\'S HOUNDS', [
+  { k: 'say', who: 'artemis', text: 'Phoebe has let her hounds go. Moon dogs. They will not stop for anything. Hold the grove with me.' },
+  { k: 'hold', at: sgFrontP('wilds'), kills: 30, time: 220, kinds: ['hound'], what: 'THE GROVE', obj: 'HOLD ARTEMIS\'S GROVE' },
+  { k: 'ask', who: 'dionysus', time: 14, dflt: 'hunt', prompt: 'I could send Coeus mad. He would tear into Phoebe and save us the trouble. Artemis says no. You decide.',
+    situation: 'TONIGHT the Titans have climbed out of Tartarus. You are Dionysus, fighting as a great bird of the vine in the woods of the Peloponnese with Artemis and Demeter against Coeus and Phoebe. You could send Coeus mad so he tears into Phoebe; Artemis thinks that is ugly and wants to hunt them down cleanly. You are asking Icarus to decide.',
+    opts: [{ id: 'mad', text: 'Send him mad.', fav: { dionysus: 1, artemis: -1 }, flag: { wilds: 'mad' }, thread: 'You let Dionysus send Coeus mad', fx: 'the Titans of the wilds tore at each other; it was quick, and ugly' },
+      { id: 'hunt', text: 'No. Artemis hunts them down.', fav: { artemis: 1, dionysus: -1 }, flag: { wilds: 'hunt' }, thread: 'You let Artemis hunt the Titans of the wilds', fx: 'Artemis brought them down cleanly' }] },
+  { k: 'do', f: () => { for (const id of ['coeus', 'phoebe']) { const o = otherById[id]; if (o?.sg && !o.sg.down) { const B = SG.birds.get(SG.flags.wilds === 'mad' ? 'dionysus' : 'artemis'); if (B) sgCast(B.gid, B.pos, o, 0); setTimeout(() => sgTitanDown(o), 1200 + (id === 'phoebe' ? 900 : 0)); } } } },
+  { k: 'wait', t: 3 },
+], { gods: ['artemis', 'dionysus', 'demeter'], last: true });
+// the city
+sgMis('walls', 'city', 'HOLD THE WALLS', [
+  { k: 'say', who: 'athena', text: 'Iapetus has sent the dead up the slope. Hold the gate. I will tell you when it is enough.' },
+  { k: 'hold', at: () => sgAt('athens', 0, 90), kills: 30, time: 220, what: 'THE GATE', obj: 'HOLD THE GATE OF ATHENS' },
+], { gods: ['athena', 'ares'] });
+sgMis('rock', 'city', 'UP THE ROCK', [
+  { k: 'say', who: 'hera', text: 'The lower town is burning. Get them up onto the rock, where my eyes can see them.' },
+  { k: 'rescue', around: () => sgAt('athens', 300, 500), n: 6, spread: 600, safe: () => sgAt('athens', 0, 0, 6), safeName: 'THE ROCK', time: 280, obj: 'BRING THE LOWER TOWN UP THE ROCK' },
+  { k: 'ask', who: 'prometheus', time: 16, dflt: 'keep', prompt: 'Iapetus is my father. Let me go down and talk to him. Athena thinks I will change sides.',
+    situation: 'TONIGHT the Titans have climbed out of Tartarus. You are Prometheus, a Titan who has always taken the side of the gods and of mortals. Your father Iapetus is attacking Athens. You want to go down alone and talk to him; Athena does not trust you. You are asking Icarus to let you go.',
+    opts: [{ id: 'trust', text: 'Go. Talk to him.', fav: { athena: -1 }, flag: { prometheus: 'trusted' }, thread: 'You trusted Prometheus to go down to his father', fx: 'Iapetus is shaken; Prometheus will remember who trusted him' },
+      { id: 'keep', text: 'Stay. It is too late for talking.', fav: { athena: 1 }, flag: { prometheus: 'kept' }, thread: 'You kept Prometheus on the rock', fx: 'Prometheus does not forget being doubted' }] },
+], { gods: ['hera'] });
+sgMis('iapetus', 'city', 'IAPETUS', [
+  { k: 'say', who: 'ares', text: 'Iapetus. Finally something worth fighting. You open him up, I will do what I do.' },
+  { k: 'titan', who: 'iapetus', hp: () => SG.flags.prometheus === 'trusted' ? 38 : 50, time: 300, obj: 'BRING DOWN IAPETUS' },
+  { k: 'say', who: 'athena', text: 'The city stands. Not all of it. Enough.' },
+], { gods: ['athena', 'ares', 'hera'] });
+// the dead
+const sgChasm = () => sgCenter('dead');
+sgMis('hands', 'dead', 'THE HUNDRED-HANDED', [
+  { k: 'say', who: 'hades', text: 'The jailers of the pit are bound in the deep, three of them. The Titans chained their own guards on the way out. Break the chains.' },
+  { k: 'touch', pts: () => sgSpread(sgChasm(), 3, 120, 260, 6, false), r: 28, glow: [0.6, 0.4, 1.4], label: 'A CHAIN', time: 240, obj: 'BREAK THE CHAINS OF THE HUNDRED-HANDED',
+    each: (n, P) => { QUAKE.t = 1.6; shock(P.x, P.y, P.z, 0x8a6aff, 90, 1.2); toast(['COTTUS IS FREE', 'GYGES IS FREE', 'BRIAREUS IS FREE'][n - 1] || 'FREE'); } },
+  { k: 'ask', who: 'briareus', time: 16, dflt: 'help', prompt: 'Zeus promised us our freedom once, and put us back on guard. What do you promise?',
+    situation: 'TONIGHT the Titans have climbed out of Tartarus and chained their jailers on the way out. You are Briareus of the Hundred Hands, just freed by Icarus at the gates of the dead. Zeus once promised you freedom and then made you guard the pit forever. You are asking what Icarus will promise you before you fight.',
+    opts: [{ id: 'free', text: 'When this is over, you go free.', fav: { zeus: -1 }, flag: { hands: 'promised' }, thread: 'You promised the Hundred-Handed their freedom', fx: 'a promise Zeus may not keep' },
+      { id: 'guard', text: 'Guard the pit. That is what you are for.', fav: { zeus: 1 }, flag: { hands: 'guard' }, thread: 'You sent the Hundred-Handed back to their guard', fx: 'they hold the pit, bitter' },
+      { id: 'help', text: 'Help us tonight. Ask Zeus yourself tomorrow.', flag: { hands: 'help' }, thread: 'You asked the Hundred-Handed to help tonight and settle it with Zeus tomorrow', fx: 'they fight, and wait' }] },
+  { k: 'do', f: () => { SG.flags.handsFree = true; } },
+], { gods: ['hades'] });
+sgMis('seal', 'dead', 'SEAL THE CHASM', [
+  { k: 'say', who: 'hades', text: 'More are climbing. Bring stones from the cliffs and drop them in the mouth of it. Five will slow them.' },
+  { k: 'carry', from: () => { const C = sgChasm(), q = sgFlat(sgV(C.x + 320, 0, C.z - 220), 300); q.y += 6; return q; }, fromName: 'THE CLIFF', to: () => sgChasm(), toName: 'THE MOUTH OF THE PIT', n: 5, item: 'stone', time: 300, obj: 'DROP STONES INTO THE MOUTH OF TARTARUS', each: () => { const C = sgChasm(); QUAKE.t = 1.2; shock(C.x, C.y + 2, C.z, 0x7a5aff, 80, 1.2); } },
+], { gods: ['hades'] });
+sgMis('gate', 'dead', 'HOLD THE GATE', [
+  { k: 'say', who: 'hades', text: 'This is the last of them before dawn. Hold the gate with me. Nothing more comes out tonight.' },
+  { k: 'hold', at: () => sgChasm(), kills: 34, time: 240, what: 'THE GATE', obj: 'HOLD THE GATE OF THE DEAD' },
+  { k: 'say', who: 'hades', text: 'Shut. For tonight.' },
+], { gods: ['hades'], last: true });
+const SG_FALL = { sea: 'the wave took Amnisos and the lower town of Knossos', sky: 'Zeus is wounded; at dawn his bolts are fewer', forge: 'Crius has the forge; nothing more is made tonight',
+  wilds: 'the woods of the Peloponnese burned to the ground', city: 'Athens burned', dead: 'more of them are out of the pit by dawn' };
+const SG_CLOCK = ['8 AT NIGHT', '9 AT NIGHT', '10 AT NIGHT', '11 AT NIGHT', 'MIDNIGHT', '1 IN THE MORNING', '2 IN THE MORNING', '3 IN THE MORNING', '4 IN THE MORNING', '5 IN THE MORNING', 'DAWN'];
+
+// ── how it runs: the night, hour by hour
+function sgFade(on) { let f = $('sgFade'); if (!f) { f = document.createElement('div'); f.id = 'sgFade'; f.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:40;transition:opacity .5s'; document.body.appendChild(f); } f.style.opacity = on ? 1 : 0; }
+async function sgPut(P0, form, look) {
+  let P = P0;
+  const up0 = P.y - Math.max(GRW.h(P.x, P.z), WATER);   // (how high over the ground he is to be: the ground itself may come in finer once he is there)
+  SG.busy = true; sgFade(1); await sleep(560); await GRW.ready(P.x, P.z, 2600).catch(() => {}); P = P.clone(); P.y = Math.max(GRW.h(P.x, P.z), WATER) + up0;
+  const p = player; if (state === 'dead') { SG.busy = false; sgFade(0); return; }
+  p.form = form; if (form === 'human') p.wings = false; p.pos.copy(P); p.vel.set(0, 0, 0); p.vy = 0; p.speed = form === 'phoenix' ? 58 : 0; p.pitch = 0; p.bank = 0; p.fallTop = p.pos.y; p.grounded = false; p.burnout = false; p.flame = Math.max(p.flame, 0.8);
+  if (look) p.yaw = Math.atan2(-(look.x - P.x), -(look.z - P.z)); checkpoint.copy(P); SHORE.realm = '';
+  streamChunks(Math.floor(P.x / CHUNK), Math.floor(P.z / CHUNK), 40); camBlendFrom(0.4); await sleep(200); sgFade(0); SG.busy = false;
+}
+function sgApproach(f) { const C = sgCenter(f), dx = MOUNT.x - C.x, dz = MOUNT.z - C.z, l = Math.hypot(dx, dz) || 1, x = C.x + dx / l * 1900, z = C.z + dz / l * 1900; return new THREE.Vector3(x, Math.max(GRW.h(x, z), WATER) + 300, z); }
+// the Titans of each front, up and burning where they stand (the three who talk stand where they wait)
+function sgWake() {
+  const off = { oceanus: ['sea', -320, -520], tethys: ['sea', 520, -300], hyperion: ['sky', -760, 200], theia: ['sky', 760, 420], crius: ['forge', 380, 700], coeus: ['wilds', -650, 120], phoebe: ['wilds', 620, 260], iapetus: ['city', 320, 700] };
+  for (const [id, [f, dx, dz]] of Object.entries(off)) { const F = SG.fronts[f]; const C = sgCenter(f), o = sgTitanUp(id, sgV(C.x + dx, 0, C.z + dz), 44); if (!o) continue; o.sg.front = f; o.sg.rise = 1;
+    if (F?.won || id === 'tethys' && SG.flags.tethys === 'gone') { if (id === 'tethys' && SG.flags.tethys === 'gone') { o.sg = null; o.group.visible = false; } else sgTitanDown(o, true); } }
+  for (const [id, T] of Object.entries(SG_TALKS)) { const P = sgFlat(sgAt(T.at, T.dx || 380, T.dz || 260), 600); const o = sgTitanUp(id, P, 99); if (o) { o.sg.front = 'talk:' + id; o.sg.peace = true; o.sg.down = true; o.mesh.rotation.x = 0.12; o.mesh.material.emissive.setRGB(0.2, 0.08, 0.03); } }
+  for (const f of SG_FRONT_IDS) for (const g of SG_FRONTS[f].gods) { const B = sgBird(g); if (!SG.fronts[f]?.fallen) { B.front = f; B.home = null; } else { B.front = 'sky'; } }
+  const B = sgBird('zeus'); B.front = 'sky';
+}
+function sgBoot() {
+  if (!GRW?.mount || /[?&]saga=off\b/.test(location.search)) return;
+  if (/[?&]saga=reset\b/.test(location.search)) try { localStorage.removeItem(SG_KEY); } catch {}
+  const s = sgLoad();
+  if (s && s.act === 'done') { SG.act = 'done'; Object.assign(SG, { fronts: s.fronts || {}, flags: s.flags || {}, favor: s.favor || {}, threads: s.threads || [], talks: s.talks || {} }); story.titans = 'stone'; for (const o of titans) seatTitan(o, TITAN_R1, !(o.id === 'mnemosyne' && SG.flags.guide === 'mnemosyne')); return; }   // (the morning after, as he left it)
+  sgUi(); SG.on = true; story.titans = 'saga'; for (const o of titans) { o.group.visible = false; o.active = false; }
+  WAR.on = false; WAR.checked = true;
+  if (s && s.act === 'night') { Object.assign(SG, { act: 'night', hour: s.hour | 0, fronts: s.fronts || {}, flags: s.flags || {}, favor: s.favor || {}, threads: s.threads || [], talks: s.talks || {} }); sgWake(); toast(`THE NIGHT GOES ON · ${SG_CLOCK[SG.hour]}`); sgToHouse(); return; }
+  sgRise();
+}
+function sgFrontsNew() { const F = {}; for (const f of SG_FRONT_IDS) F[f] = { hp: SG_FRONTS[f].hp0, done: [], won: false, fallen: false }; return F; }
+// ── Act one: the ground opens at the gates of the dead and they come up; on Olympus the gods leave their bodies and rise as birds
+function sgRise() {
+  Object.assign(SG, { act: 'rise', hour: 0, fronts: sgFrontsNew(), flags: {}, favor: {}, threads: [], talks: {} });
+  const T = sgChasm(), O = sgHouse(), up = ['oceanus', 'hyperion', 'crius', 'iapetus', 'coeus', 'phoebe', 'theia', 'tethys'];
+  SG.red = 1; storm = 0.25; GRW.ready(T.x, T.z, 2600);
+  sgFilm([
+    sgShot(7, sgV(T.x, T.y + 20, T.z), sgV(T.x + 900, T.y + 420, T.z + 1100), sgV(T.x + 620, T.y + 260, T.z + 760), { fov: 46, title: 'THE NIGHT THE TITANS ROSE', cap: 'TAINARON · THE GATES OF THE DEAD',
+      at: () => { for (let i = 0; i < 6; i++) setTimeout(() => { shock(T.x + rnd(120), T.y + 2, T.z + rnd(120), 0xff6020, 160 + i * 40, 1.6); QUAKE.t = 2; }, i * 900); },
+      tick: (t, dt) => { for (let k = 0; k < 8; k++) emit(T.x + rnd(90), T.y + 1, T.z + rnd(90), rnd(6), 10 + Math.random() * 24, rnd(6), 1.6, pick(EMBER), 3, 3); } }),
+    sgShot(10, sgV(T.x, T.y + 60, T.z), sgV(T.x - 500, T.y + 90, T.z + 380), sgV(T.x - 300, T.y + 140, T.z + 240), { fov: 52, cap: 'OUT OF TARTARUS', line: ['oceanus', 'Up. All of you. There is a thief on the mountain, and his sky is ours.'], lineAt: 3,
+      at: () => { up.forEach((id, i) => { const o = sgTitanUp(id, sgV(T.x + Math.cos(i / 8 * 6.28) * 170, 0, T.z + Math.sin(i / 8 * 6.28) * 170), 44); if (o) { o.sg.rise = 0; o.sg.front = 'rise'; } }); },
+      tick: () => { for (let k = 0; k < 5; k++) emit(T.x + rnd(200), T.y + 1, T.z + rnd(200), rnd(8), 6 + Math.random() * 18, rnd(8), 1.6, pick(EMBER), 3, 3); } }),
+    sgShot(9, sgV(O.x, O.y + 20, O.z), sgV(O.x + 260, O.y + 90, O.z + 340), sgV(O.x + 120, O.y + 50, O.z + 180), { fov: 50, cap: 'ON OLYMPUS · THE HOUSE OF THE TWELVE', line: ['hermes', 'There you are. Up, boy. Tonight you see what we really are.'], lineAt: 2,
+      at: () => { GRW.ready(O.x, O.z, 2000); Object.keys(SG_GODS).forEach((g, i) => setTimeout(() => { const B = sgBird(g); B.front = ''; B.pos.set(O.x + rnd(40), O.y + 10, O.z + rnd(40)); B.vel.set(rnd(10), 30, rnd(10)); B.bird.group.visible = true; B.bird.tails.forEach(t => t.ok = false); B.home = sgV(O.x, O.y + 260, O.z); B.front = 'rise';
+        burst(B.pos.x, B.pos.y, B.pos.z, 120, 16, 1.2); shock(B.pos.x, B.pos.y, B.pos.z, B.c.getHex(), 70, 1, true); audio.sfx.rebirth?.(); }, 400 + i * 520)); } }),
+    sgShot(9, sgV(O.x, O.y + 200, O.z), sgV(O.x - 900, O.y + 260, O.z + 1300), sgV(O.x - 600, O.y + 320, O.z + 900), { fov: 54, cap: 'THE GODS, AS THEY ARE', line: ['zeus', 'Every age they climb out. Every age I put them down. Tonight there are more of them.'], lineAt: 1.5,
+      at: () => { for (let i = 0; i < 5; i++) setTimeout(() => strike(O.x + rnd(600), O.y + rnd(80), O.z + 400 + rnd(600), 0.8), i * 1100); } }),
+  ], () => sgRiseAsk(), 'THE NIGHT THE TITANS ROSE');
+}
+function sgRiseAsk() {
+  for (const B of SG.birds.values()) { B.front = 'rise'; }
+  sgPut(sgHouse(), 'human', sgV(MOUNT.x, SUMMIT, MOUNT.z + 3000)).then(() => {
+    SG.act = 'rise';
+    sgAsk({ who: 'zeus', title: 'ZEUS', time: 16, dflt: '_silent', prompt: 'Six fronts, and one of you. Will you fight for me, boy?',
+      situation: 'TONIGHT the Titans have climbed out of Tartarus and are marching on Olympus from every side. You are Zeus, in the House of the Twelve on Olympus, about to leave your body and fight as a great bird of lightning. You brought Icarus back from his fall. You are asking him whether he will fight for you tonight.',
+      opts: [{ id: 'yes', text: 'I will fight.', fav: { zeus: 1 }, reply: 'Good. Hermes will carry you wherever you choose.' },
+        { id: 'why', text: 'Why should I? You let me fall.', fav: { zeus: -1 }, thread: 'You threw your fall back at Zeus', fx: 'Zeus has not forgotten it', reply: 'I caught you, boy. Late. Fight anyway.' },
+        { id: 'any', text: 'I will fight for whoever needs it most.', fav: { hermes: 1 }, reply: 'Then you will be busy.' }],
+      then: () => setTimeout(() => sgNight(), 1800) });
+  });
+}
+function sgNight() {
+  SG.act = 'night'; sgWake(); for (const B of SG.birds.values()) if (B.front === 'rise') B.front = 'sky';
+  for (const f of SG_FRONT_IDS) for (const g of SG_FRONTS[f].gods) sgBird(g).front = f;
+  sgSave(); sgBoard(true);
+  setTimeout(() => sgVoice('hermes', 'Pick one. Every hour you are somewhere, the rest of them fight alone. Choose who needs you.'), 600);
+}
+function sgToHouse() { sgPut(sgHouse(), 'human', sgV(MOUNT.x, SUMMIT, MOUNT.z + 3000)).then(() => sgBoard(true)); }
+// ── the board: the fronts as they stand, and the three who will talk
+function sgBoard(on) {
+  sgUi(); SG.board = !!on; const el = $('sgBoard'); if (!on) { el.classList.add('sg-hide'); return; }
+  if (innerHeight < 520) { dlg.queue.length = 0; dlg.cur = null; }   // (on a phone the board has the screen; what was being said goes on in the voice alone)
+  el.innerHTML = ''; const t = document.createElement('b'); t.textContent = 'THE NIGHT THE TITANS ROSE'; el.appendChild(t);
+  const i = document.createElement('i'); i.textContent = `${SG_CLOCK[SG.hour]} · HOUR ${SG.hour + 1} OF ${SG_HOURS} · ${SG_HOURS - SG.hour} ${SG_HOURS - SG.hour === 1 ? 'HOUR' : 'HOURS'} TO DAWN`; el.appendChild(i);
+  const small = innerHeight < 520; let n = 0; const row = (k, text, cls) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = `${++n} · ${text}`; if (cls) b.className = cls; el.appendChild(b); };
+  for (const f of SG_FRONT_IDS) { const F = SG_FRONTS[f], S = SG.fronts[f]; if (!S) continue;
+    if (S.won) { const b = document.createElement('p'); b.style.margin = '0'; b.style.color = '#9be0a0'; b.textContent = `   ${F.name} · HELD${small ? '' : ' · ' + (F.titans.map(sgName).join(', ') || 'THE PIT IS SHUT')}`; el.appendChild(b); continue; }
+    if (S.fallen) { const b = document.createElement('p'); b.style.margin = '0'; b.style.color = '#8a7e6e'; b.textContent = `   ${F.name} · LOST${small ? '' : ' · ' + SG_FALL[f].toUpperCase()}`; el.appendChild(b); continue; }
+    const bar = Math.ceil(clamp(S.hp / 100, 0, 1) * 10), next = SG_M[F.ms[S.done.length]];
+    row(f, small ? `${F.name} [${'#'.repeat(bar)}${'-'.repeat(10 - bar)}] ${next?.name || ''}` : `${F.name} [${'#'.repeat(bar)}${'-'.repeat(10 - bar)}] ${F.gods.map(sgName).join(', ')} vs ${F.titans.map(sgName).join(', ') || 'THE PIT'} · NEXT: ${next?.name || ''}`); }
+  for (const [k, T] of Object.entries(SG_TALKS)) if (!SG.talks[k]) row('talk:' + k, small ? `${T.name} · ${T.where.replace(/^AT (THE )?/, '').replace(/, BY THEBES/, '')} · TALK` : `${T.name} · ${T.where} · SHE WILL TALK, NOT FIGHT`);
+  const th = document.createElement('button'); th.type = 'button'; th.dataset.k = 'threads'; th.textContent = '   THE THREADS · WHAT YOU HAVE CHOSEN'; el.appendChild(th);
+  const u = document.createElement('u'); u.textContent = small ? `an hour each · the rest fight alone · ${TOUCH ? 'tap' : 'press'} one, or say where` : `each takes an hour · where you do not go, the gods fight on alone · ${TOUCH ? 'tap one' : 'press its number'}, or say where`; el.appendChild(u);
+  el.classList.remove('sg-hide');
+}
+function sgBoardPick(k) {
+  if (!SG.board || !k) return;
+  if (k === 'threads') { sgThreadsShow(true); return; }
+  sgBoard(false);
+  if (k.startsWith('talk:')) return sgTalkTo(k.slice(5));
+  if (SG_FRONTS[k]) return sgGoFront(k);
+}
+function sgBoardHeard(text) {   // ("the sea", "go to Athens", "help Poseidon", "talk to Rhea")
+  const low = text.toLowerCase();
+  for (const [k, T] of Object.entries(SG_TALKS)) if (!SG.talks[k] && low.includes(k)) { sgBoardPick('talk:' + k); return true; }
+  for (const f of SG_FRONT_IDS) { const F = SG_FRONTS[f], S = SG.fronts[f]; if (!S || S.won || S.fallen) continue;
+    const words = [f, F.name.toLowerCase().replace('the ', ''), F.at, F.where.toLowerCase(), ...F.gods, ...F.titans]; if (words.some(w => w && low.includes(w))) { sgBoardPick(f); return true; } }
+  if (/\bthreads?\b/.test(low)) { sgThreadsShow(true); return true; }
+  return false;
+}
+function sgGoFront(f) {
+  const F = SG_FRONTS[f], S = SG.fronts[f], mid = F.ms[S.done.length]; if (!mid) return sgBoard(true);
+  const M = SG_M[mid]; SG.m = M; SG.mi = mid; SG.si = -1; SG.obj = `${F.name} · ${M.name}`; SG.obj2 = '';
+  toast(`HERMES TAKES YOU · ${F.name} · ${F.where}`); for (const g of F.gods) sgBird(g).front = f;
+  sgPut(sgApproach(f), 'phoenix', sgCenter(f)).then(() => { titleCard(M.name, `${F.name} · ${SG_CLOCK[SG.hour]}`, 2600); sgNextStep(); });
+}
+function sgNextStep() {
+  const M = SG.m; if (!M) return; if (SG.step) { try { SG_STEP[SG.step.k].end?.(SG.step, SG.st); } catch {} }
+  sgMarksOff(); SG.obj2 = '';
+  SG.si++; const s = M.steps[SG.si]; if (!s) { SG.step = null; return sgMissionEnd(true); }
+  SG.step = s; SG.st = { t: 0 }; if (s.obj) SG.obj = s.obj;
+  try { SG_STEP[s.k].start(s, SG.st); } catch (e) { console.warn('saga step', s.k, e); }
+}
+function sgStepEnd(r) { if (r === 'win') sgNextStep(); else { if (SG.step) try { SG_STEP[SG.step.k].end?.(SG.step, SG.st); } catch {} SG.step = null; sgMissionEnd(false); } }
+function sgMissionEnd(ok) {
+  const M = SG.m; if (!M) return; const f = M.front, F = SG_FRONTS[f], S = SG.fronts[f]; SG.m = null; SG.step = null; SG.obj = ''; SG.obj2 = ''; sgMarksOff(); sgHostClear(); sgFolkClear();
+  if (SG.act === 'dawn') return sgDawnEnd(ok);
+  if (ok) { S.hp = Math.min(100, S.hp + 25); S.done.push(M.id); for (const g of M.gods || F.gods) sgFavor(g, 1);
+    if (S.done.length >= F.ms.length) { S.won = true; for (const id of F.titans) { const o = otherById[id]; if (o?.sg && !o.sg.down) sgTitanDown(o, true); } sgThread(`You held ${F.name.toLowerCase()} to the end`, `${F.titans.map(t => sgName(t).toLowerCase()).join(' and ') || 'the pit'} ${F.titans.length ? 'went down before dawn' : 'is shut'}`); }
+    toast(`${M.name} · DONE · ${F.name} HOLDS`); (audio.sfx.victory || audio.sfx.fanfare)?.(); }
+  else { S.hp -= 15; S.done.push(M.id); toast(`${M.name} · YOU DID NOT MAKE IT · ${F.name} LOSES GROUND`); audio.sfx.defeat?.(); sgThread(`${M.name.charAt(0) + M.name.slice(1).toLowerCase()}: it went wrong`, `${F.name.toLowerCase()} lost ground`); }
+  SG.pend = true; setTimeout(() => sgHourPass(f), 2600);
+}
+function sgHourPass(helped) {
+  SG.pend = false; SG.hour++; const lost = [];
+  for (const f of SG_FRONT_IDS) { const S = SG.fronts[f], F = SG_FRONTS[f]; if (!S || S.won || S.fallen || f === helped) continue;
+    S.hp -= F.loss * (SG.flags.armed ? 0.7 : 1) * (f === 'dead' && SG.flags.handsFree ? 0.6 : 1);
+    if (S.hp <= 0) { S.hp = 0; S.fallen = true; lost.push(f); for (const g of F.gods) { sgFavor(g, -1); sgBird(g).front = 'sky'; } sgThread(`${F.name.charAt(0) + F.name.slice(1).toLowerCase()} fell while you were elsewhere`, SG_FALL[f]); } }
+  sgSave();
+  if (SG.hour >= SG_HOURS) { setTimeout(() => sgDawn(), 1200); return; }
+  const weak = SG_FRONT_IDS.filter(f => !SG.fronts[f].won && !SG.fronts[f].fallen && SG.fronts[f].hp < 35);
+  sgToHouse();
+  setTimeout(() => { if (lost.length) sgLine('hermes', `${lost.map(f => SG_FRONTS[f].name.toLowerCase()).join(' and ')} ${lost.length > 1 ? 'are' : 'is'} gone. ${SG_FALL[lost[0]].charAt(0).toUpperCase() + SG_FALL[lost[0]].slice(1)}.`);
+    else if (weak.length) sgLine('hermes', `${SG_FRONTS[weak[0]].name.charAt(0) + SG_FRONTS[weak[0]].name.slice(1).toLowerCase()} is close to breaking.`); }, 1600);
+}
+// ── the three who talk: he goes to where she is, and what he says changes what she does at dawn
+function sgTalkTo(k) {
+  const T = SG_TALKS[k], o = otherById[k]; if (!T) return sgBoard(true);
+  const P = o ? sgV(o.x, 0, o.z) : sgAt(T.at); const near = sgFlat(sgAt(sgV(P.x, 0, P.z), 80, 100), 260); near.y += 1.5;
+  toast(`HERMES TAKES YOU · ${T.name} · ${T.where}`);
+  sgPut(near, 'human', P).then(() => { titleCard(T.title, `${T.where} · ${SG_CLOCK[SG.hour]}`, 2600);
+    setTimeout(() => sgAsk({ who: T.who, title: T.name, time: 0, prompt: T.prompt, situation: T.situation, opts: T.opts.map(q => ({ ...q })), then: id => sgTalkDone(k, id) }), 1400); });
+}
+function sgTalkDone(k, id) {
+  SG.talks[k] = id;
+  const R = {
+    rhea: { aside: ['You asked Rhea to stand aside', 'Rhea kneels out of the fight; at dawn her children do not have to strike their mother'], gods: ['You asked Rhea to fight for her children', 'Rhea will stand with the gods at dawn'], speak: ['You sent Rhea down into the pit to talk to Kronos', 'Kronos comes up slower, and angrier'] },
+    themis: { gods: ['You asked Themis to say the gods are in the right', 'the Titans fight on without the law on their side'], trial: ['You asked Themis to promise the Titans a trial', 'whatever happens at dawn, Zeus must answer for it'], none: ['You asked Themis to say nothing', 'Themis keeps her silence'] },
+    mnemosyne: { why: ['You asked Mnemosyne why they climb out', 'she told you; you will remember it'], mercy: ['You promised to speak for Mnemosyne at dawn', 'she is waiting for you to keep it'], no: ['You told Mnemosyne she would be stone with the rest', 'she will not ask you again'] },
+  }[k]?.[id];
+  if (R) sgThread(R[0], R[1], k);
+  if (k === 'rhea' && id === 'gods') { sgFavor('zeus', 1); sgFavor('hera', 1); }
+  if (k === 'mnemosyne' && id === 'why') setTimeout(() => sgLine('mnemosyne', 'Because every age, someone up there does what Kronos did, and we remember it. We come up to say so. Nobody listens until dawn.'), 400);
+  sgSave(); SG.pend = true; setTimeout(() => sgHourPass(null), 5200);
+}
+// ── dawn: Kronos comes up last, under the mountain itself, and whoever of them still stands with him; whoever of the gods can
+//    still fight comes. He brings Zeus the last bolts; at sunrise every Titan is stone where it stands; Mnemosyne asks for mercy.
+function sgDawn() {
+  SG.act = 'dawn'; sgSave(); sgBoard(false);
+  const C = sgCenter('sky'), K = sgV(C.x, 0, C.z + 600), fallen = SG_FRONT_IDS.filter(f => SG.fronts[f].fallen), won = SG_FRONT_IDS.filter(f => SG.fronts[f].won);
+  const kro = sgTitanUp('kronos', K, 70); if (kro) { kro.sg.front = 'dawn'; kro.sg.rise = 0; }
+  // the ones still standing come to him
+  let k = 0; for (const o of titans) { const S = o.sg; if (!S || S.down || S.peace || o.id === 'kronos') continue; const a = (k++ / 8) * 6.28; o.x = K.x + Math.cos(a) * 520; o.z = K.z + Math.sin(a) * 520; S.front = 'dawn'; S.home = sgV(o.x, 0, o.z); }
+  if (SG.talks.rhea === 'gods') { const r = otherById.rhea; if (r?.sg) { r.x = K.x - 400; r.z = K.z - 900; r.sg.front = 'gods'; } }
+  // the gods who come: whoever's front is not lost and who does not hold too much against him
+  const came = [], stayed = [];
+  for (const id of Object.keys(SG_GODS)) { const f = SG_FRONT_IDS.find(q => SG_FRONTS[q].gods.includes(id)); const B = sgBird(id); if (id === 'zeus' || f && !SG.fronts[f].fallen && (SG.favor[id] || 0) > -3) { B.front = 'dawn'; came.push(id); } else { B.front = ''; stayed.push(id); } }
+  if (stayed.length) sgThread(`${stayed.map(sgName).map(s => s.charAt(0) + s.slice(1).toLowerCase()).join(', ')} did not come at dawn`, 'their fronts were lost, or they held it against you');
+  SG.flags.came = came;
+  const hp = Math.max(35, 70 + 12 * fallen.length - 8 * won.length - (SG.talks.rhea === 'gods' ? 10 : 0) - (SG.talks.rhea === 'speak' ? 6 : 0));
+  SG.m = { id: 'dawn', front: 'dawn', name: 'DAWN', gods: came, steps: [
+    { k: 'film', title: 'DAWN', shots: () => [
+      sgShot(9, sgV(K.x, Math.max(GRW.h(K.x, K.z), WATER) + 40, K.z), sgV(K.x + 700, SUMMIT * 0.5, K.z + 1500), sgV(K.x + 420, SUMMIT * 0.35, K.z + 900), { fov: 48, title: 'DAWN', cap: 'THE LAST OF THEM, UNDER THE MOUNTAIN ITSELF', line: ['kronos', 'Son. You have had the sky long enough. Give it back to your father.'], lineAt: 4,
+        at: () => { for (let i = 0; i < 6; i++) setTimeout(() => { shock(K.x + rnd(80), Math.max(GRW.h(K.x, K.z), WATER) + 2, K.z + rnd(80), 0xff5010, 200 + i * 50, 1.8); QUAKE.t = 2.4; }, i * 700); } }),
+      sgShot(7, sgV(MOUNT.x, SUMMIT + 200, MOUNT.z + 172), sgV(MOUNT.x - 800, SUMMIT + 300, MOUNT.z + 1600), sgV(MOUNT.x - 500, SUMMIT + 260, MOUNT.z + 1000), { fov: 52, cap: `${came.length} OF THE GODS COME`, line: ['zeus', 'Bring me the last bolts, boy. All of them. This is the hour.'], lineAt: 1.5 }),
+    ] },
+    { k: 'carry', from: sgAnvil, fromName: 'THE ANVIL', to: 'god:zeus', toName: 'TO ZEUS', n: SG.fronts.forge.fallen ? 5 : 3, item: 'bolt', time: 300, obj: 'THE LAST BOLTS · FROM THE ANVIL TO ZEUS',
+      each: () => { const o = otherById.kronos, B = SG.birds.get('zeus'); if (o?.sg && B) { sgCast('zeus', B.pos, o, SG.fronts.sky.fallen ? 3 : 6); } } },
+    { k: 'titan', who: 'kronos', hp, time: 420, obj: 'BRING DOWN KRONOS' },
+  ] };
+  SG.mi = 'dawn'; SG.si = -1; SG.obj = 'DAWN';
+  sgPut(sgApproach('sky'), 'phoenix', K).then(() => sgNextStep());
+}
+function sgDawnEnd(ok) {
+  const K = otherById.kronos, P = K ? sgV(K.x, K.gy, K.z) : sgCenter('sky');
+  if (!ok && K?.sg) SG.flags.kronos = 'stood'; else SG.flags.kronos = 'down';
+  if (!ok) sgThread('Kronos was still standing when the sun came up', 'the lightning had to take him on his feet');
+  const all = titans.filter(o => o.sg && !o.sg.peace);
+  sgFilm([
+    sgShot(10, sgV(P.x, P.y + 120, P.z), sgV(P.x + 1400, P.y + 500, P.z - 1600), sgV(P.x + 1000, P.y + 380, P.z - 1100), { fov: 50, title: 'DAWN', cap: 'THE SUN COMES UP OVER THE SEA', line: ['zeus', 'Now.'], lineAt: 4,
+      at: () => { TSHIFT.from = dayT; TSHIFT.to = 0.24; TSHIFT.t = 0; },
+      tick: t => { SG.red = Math.max(0, 1 - t / 8); if (t > 4.2 && !SG.struck) { SG.struck = true; all.forEach((o, i) => setTimeout(() => { strike(o.x, o.gy + sgTitanH(o) * 0.8, o.z, 1); shock(o.x, o.gy + 4, o.z, 0xffe9a0, 140, 1.4); sgTitanStone(o); }, i * 380)); } } }),
+  ], () => sgMercy(), 'DAWN');
+}
+function sgMercy() {
+  SG.red = 0; storm = 0; const m = otherById.mnemosyne;
+  if (SG.talks.mnemosyne === 'no') { SG.flags.guide = 'clio'; sgThread('Mnemosyne did not ask you for mercy at dawn', 'she is stone; her daughter Clio will show you the memories, and she will not forget'); if (m) sgTitanStone(m); return sgEnd(); }
+  sgPut((q => { q.y += 1.5; return q; })(sgFlat(sgAt(sgV(m?.x || MOUNT.x, 0, m?.z || MOUNT.z), 80, 100), 260)), 'human', m ? sgV(m.x, 0, m.z) : null).then(() => setTimeout(() => sgAsk({ who: 'mnemosyne', title: 'MNEMOSYNE', time: 20, dflt: 'stone',
+    prompt: SG.talks.mnemosyne === 'mercy' ? 'It is dawn. You said you would speak for me. Zeus is listening.' : 'It is dawn, and the lightning is coming for me too. Will you speak for me?',
+    situation: 'It is dawn. Every Titan who climbed out of Tartarus last night is being turned to stone by Zeus\'s lightning. You are Mnemosyne, Titan of memory, who did not fight. You are the last one standing. You are asking Icarus to speak to Zeus for you. If you are spared you will give Icarus the memory of the whole age of gods and heroes.',
+    opts: [{ id: 'spare', text: 'Zeus. Spare her.', fav: { zeus: SG.talks.themis === 'trial' ? 0 : -1 }, flag: { guide: 'mnemosyne' }, thread: 'You spoke for Mnemosyne at dawn', fx: 'she is spared; she will give you the memories', reply: 'Then sit with me, child. I will show you everything that came before you, and after.' },
+      { id: 'stone', text: 'Let her be stone with the rest.', flag: { guide: 'clio' }, thread: 'You let Mnemosyne be stone', fx: 'her daughter Clio will show you the memories, and she will not forget', reply: '[quietly] I will remember that too.' }],
+    then: id => { if (id === 'stone' && m) setTimeout(() => { strike(m.x, m.gy + sgTitanH(m) * 0.8, m.z, 1); sgTitanStone(m); }, 1800); else if (m) { m.sg = null; m.mesh.material.emissive.setRGB(0.3, 0.25, 0.15); } setTimeout(() => sgEnd(), 4200); } }), 1200));
+}
+function sgEnd() {
+  SG.act = 'done'; SG.on = false; story.titans = 'stone'; SG.cam = false; sgBoard(false); sgMarksOff(); sgHostClear();
+  for (const o of titans) if (o.sg && !o.sg.peace) sgTitanStone(o); else if (o.sg?.peace && o.id !== 'mnemosyne') sgTitanStone(o);
+  for (const B of SG.birds.values()) { B.front = ''; B.bird.group.visible = false; }
+  WAR.red = 0; SG.red = 0; storm = 0; try { localStorage.setItem('icarus.war', '1'); } catch {}
+  sgSave(); const held = SG_FRONT_IDS.filter(f => SG.fronts[f].won).length, lost = SG_FRONT_IDS.filter(f => SG.fronts[f].fallen).length;
+  titleCard('MORNING', `${held} HELD · ${lost} LOST · THEY STAND WHERE THEY WERE STRUCK`, 5200);
+  setTimeout(() => { sgThreadsShow(true); toast(`THE MEMORIES COME NEXT · ${SG.flags.guide === 'clio' ? 'CLIO' : 'MNEMOSYNE'} IS WAITING · /threads SHOWS WHAT YOU CHOSE`); }, 5600);
+  witness(`fought through the night the Titans rose: ${held} fronts held, ${lost} lost`);
+}
+// back into it after a death: to the front he was fighting at, or the House
+function sgBackIn() { if (SG.m) { const f = SG.m.front === 'dawn' ? 'sky' : SG.m.front; toast('BACK INTO IT'); sgPut(sgApproach(f), 'phoenix', sgCenter(f)); } else if (SG.act === 'night' && !SG.pick && !SG.pend) { const open = SG.board; sgPut(sgHouse(), 'human', sgV(MOUNT.x, SUMMIT, MOUNT.z + 3000)).then(() => { if (!SG.m && !SG.pend && SG.act === 'night') sgBoard(true); }); } }
+function updateSaga(dt) {
+  if (!GRW?.mount) return;
+  if (!SG.checked) { if (state !== 'play' || !GRW.ready) return; SG.checked = true; try { sgBoot(); } catch (e) { console.warn('saga boot', e); SG.on = false; } }
+  if (!SG.on) return;
+  // the night holds until dawn, red at the edges
+  if (SG.act !== 'done' && !(SG.act === 'dawn' && SG.struck)) dayT = (0.885 + Math.min(SG.hour, SG_HOURS - 0.4) * 0.028) % 1;
+  WAR.red = SG.red * 0.6;
+  sgFilmTick(dt); sgPickTick(dt);
+  if (state === 'dead') SG.wasDead = true; else if (SG.wasDead && state === 'play') { SG.wasDead = false; sgBackIn(); }
+  sgTitans(dt); sgBirds(dt); sgBeams(dt); sgFires(dt);
+  if (SG.step && !SG.film && !SG.busy && (state === 'play' || state === 'talk')) { const K = SG_STEP[SG.step.k]; SG.st.t += dt; let r = 0; try { r = K.tick(SG.step, SG.st, dt); } catch (e) { console.warn('saga tick', SG.step.k, e); r = 'win'; } if (r) sgStepEnd(r); }
 }
 
 // ───────────────────────── your patron ─────────────────────────
@@ -26751,8 +27606,8 @@ function updateCinemaState(dt) {
   if (on && cinema.on && (cinema.sc < 0.2) !== (p.form === 'human')) newShot();   // (he changed shape: the shots change size; on foot they are sized 0.085, and a bird made small is never under a quarter, so a hawk over Crete is not taken for a man and cut every frame)
   if (on && !cinema.on) { cinema.on = true; cinema.last = ''; newShot(); }
   if (!on && cinema.on) cinema.on = false;
-  document.body.classList.toggle('cinema', cinema.on || state === 'talk' || state === 'end' || WAR.on && WAR.phase !== 'fight');   // (and the film that opens the new world)
-  document.body.classList.toggle('warfilm', WAR.on && WAR.phase !== 'fight');   // (in which nothing but the film is on the screen: not the talk button, not a mark)
+  document.body.classList.toggle('cinema', cinema.on || state === 'talk' || state === 'end' || WAR.on && WAR.phase !== 'fight' || !!SG.film);   // (and the film that opens the new world)
+  document.body.classList.toggle('warfilm', WAR.on && WAR.phase !== 'fight' || !!SG.film);   // (in which nothing but the film is on the screen: not the talk button, not a mark)
   dpTick(dt);
 }
 function updateCinemaCam(dt) {
@@ -28182,6 +29037,7 @@ function heard(text, recorded = false) {
   if (state === 'prologue' && pro.talk && pro.talk.wait) { proAnswer(text); return; }   // (his father has asked him something: what the player says aloud is his answer)
   if (state === 'prologue') { if (words <= 4 && /\b(skip|move on|get on with it)\b/.test(low)) { if (!(time - pro.skipT < 3)) pro.skipT = time; proSkip(); } else newbHeard(text); return; }   // (said once: it is not a slip of the thumb)
   if (state === 'end') { if (words <= 4 && /\b(continue|close|keep (going|flying))\b/.test(low)) closeEnd(); return; }
+  if (SG.on && (SG.board && sgBoardHeard(text) || SG.pick && sgHear(text))) return;   // (the saga: where Hermes takes him next; or his answer, in his own words)
   if (PATRON.picking && !PATRON.id && /\b(any( of them| one)?|anyone|surprise me|you (choose|decide|pick)|(let )?the gods (can )?decide|whoever|i don'?t (mind|care))\b/.test(low)) { choosePatron(pick(Object.keys(PATRONS))); return; }
   if (GUIDE.open && (state === 'play' || state === 'map')) { if (words <= 3 && /\b(close|never ?mind|that'?s all|thank(s| you)|go away|bye)\b/.test(low)) guideShow(false); else guideAsk(text); return; }   // (her panel is open: it is said to her, and to nobody else)
   if (words <= 3 && /\bmap\b/.test(low) && !/\b(turn|rotate|spin|swing|tip|tilt|lean|stand|lift|lay|square|reset|3 ?d|flat|2 ?d)\b/.test(low)) { if (state === 'play') openMap(); else if (state === 'map') closeMap(); return; }
@@ -28204,6 +29060,7 @@ function heard(text, recorded = false) {
   if (state === 'play' && GODM.on && agxHear(text)) return;   // (and to the ones in his hamlet: "tell NAME to run the tests" · "ask NAME how it is going")
   if ((state === 'play' || state === 'photo') && dpHear(text)) return;   // (a direction to the camera)
   if (conjHear(low, words, text)) return;   // (to what he has called up; or asking for something to be made)
+  if (state === 'play' && SG.on && SG.m && words > 1 && sgHear(text)) return;   // (in the middle of a fight in the saga: to the nearest of the gods fighting there)
   if (player.mount && words <= 4 && /\b(jump|leap|let go|get off)\b/.test(low)) return gflyLeap();
   if (flyAsk(text, false)) return;   // (how to fly: figure eights, the water, up and then down — said to the bird)
   if (birdHear(low, words)) return;   // (said to the bird)
@@ -29113,7 +29970,7 @@ const arenaBob = (r, i) => r.y + Math.sin(time * 1.1 + i) * 1.2;
 function arenaOwners(cl) { return cl.names?.length ? cl.names.slice(0, 3).join(' & ') : 'SOMEONE'; }
 function arenaGods(cl) { return cl.pats.map(p => (godById[p]?.name || p).toUpperCase()).join(' & '); }
 function updateArena(dt) {
-  const p = player, P = p.pos, on = realm === 'over' && state !== 'title' && state !== 'loading' && state !== 'prologue' && !(WAR.on && WAR.phase !== 'fight');   // (no rings to fly through in the film of the war)
+  const p = player, P = p.pos, on = realm === 'over' && state !== 'title' && state !== 'loading' && state !== 'prologue' && !(WAR.on && WAR.phase !== 'fight') && !SG.film;   // (no rings to fly through in the film of the war)
   arenaMesh.visible = on;
   if (!ARENA.el) { for (const k of ['el', 'qel']) { const el = document.createElement('div'); el.className = 'mk'; el.innerHTML = '<b>◎</b><span></span>'; el.style.display = 'none'; $('markers').appendChild(el); ARENA[k] = el; } }
   if (!on) { ARENA.run = null; ARENA.el.style.display = ARENA.qel.style.display = 'none'; return; }
@@ -31314,7 +32171,7 @@ function updateHUD(dt) {
   if (mic.shownT > 0) { mic.shownT -= dt; if (mic.shownT <= 0) $('micText').textContent = ''; }
   if (hudT > 0) return;
   hudT = 0.1;
-  $('obj').textContent = story.phase === 'summit' ? (p.stumbleT > 0 ? '' : '◇ FOLLOW THE WIND') : story.phase === 'leap' ? `◇ ${TOUCH ? 'TAP' : 'SPACE'} — JUMP` : realm === 'under' ? (UNDER.done ? '' : styxGoal())
+  $('obj').textContent = SG.on && SG.obj && !SG.film ? `◇ ${SG.obj}${SG.obj2 ? ' · ' + SG.obj2 : ''}` : story.phase === 'summit' ? (p.stumbleT > 0 ? '' : '◇ FOLLOW THE WIND') : story.phase === 'leap' ? `◇ ${TOUCH ? 'TAP' : 'SPACE'} — JUMP` : realm === 'under' ? (UNDER.done ? '' : styxGoal())
     : story.phase === 'gods' && axeObj() ? axeObj()
     : story.phase === 'gods' && !story.met.has('hermes') ? '◇ GO AND TALK TO HERMES'
     : story.phase === 'gods' ? `◇ ${(c => c && story.errands?.[c.g.id] ? `${story.errands[c.g.id].text.toUpperCase()} · ${fmtDist(c.d)} ${c.dir.toUpperCase()}` : `${story.met.size} / ${gods.length} GODS${c ? ` · NEXT: ${(c.g.revealed ? c.g.name : c.g.disguise).toUpperCase()} · ${fmtDist(c.d)} ${c.dir.toUpperCase()}` : ''}`)(chainInfo())}${UNDER.known ? ' · THE LOST ARE UNDER THE WATER' : ''}` : '';
@@ -34021,7 +34878,7 @@ function teach(set, level) {
 }
 function updateLessons(dt) {
   const el = $('tut');
-  if (WAR.on && WAR.phase !== 'fight') { el.classList.remove('on'); return; }   // (nothing is taught over the film of the war)
+  if (WAR.on && WAR.phase !== 'fight' || SG.film) { el.classList.remove('on'); return; }   // (nothing is taught over the film of the war, or the saga's)
   if (TUT.later && time >= TUT.later[2]) { teach(TUT.later[0], TUT.later[1]); TUT.later = null; }
   if (TUT.done < 3 && flags.morphed && !TUT.later && !TUT.cur && !TUT.q.length && state === 'play' && player.form === 'phoenix' && !player.perch && !player.cine && (TUT.flyT = (TUT.flyT || 0) + dt) > 6) { TUT.flyT = -1e9; teach('flight', 3); }
   if (state !== 'play' || player.cine) { el.classList.remove('on'); return; }
@@ -35311,7 +36168,7 @@ function tick(dt) {
     streamChunks(Math.floor((p.pos.x + vx * lead) / CHUNK), Math.floor((p.pos.z + vz * lead) / CHUNK), XR.on ? 1 : BUILD_BUDGET + (hv > 150 && !TOUCH ? 1 : 0)); farStep(dt); }   // (the country ahead of him first)
   updateModels(dt); updateAsh(dt); updateBird(dt); barsTick(dt);
   updateShift(dt);
-  updateConj(dt); updateWar(dt);
+  updateConj(dt); updateWar(dt); updateSaga(dt);
   applyMirror(dt);
   updateNet(dt);
   updateCamera(dt);
@@ -35356,6 +36213,7 @@ function tick(dt) {
   if (CAMB.T) camBlend(dt);
   if (TURNC.T) turnCam(dt);
   if (WAR.on) warCam(camera);   // (the opening of the new world: the lens is the film's)
+  if (SG.cam) sgCam(camera);   // (and the saga's scenes)
   if (window.__icarus?.testCam) window.__icarus.testCam(camera);   // (tests only: look from wherever a test says)
   xoTick(dt);   // (the crossing: see XO)
   cosmosStep(dt);
@@ -44182,7 +45040,7 @@ function plMake() {
 // Sikhism); no voice speaks for any God. The living faiths' worlds stay behind &faiths until Andres has agreed each one;
 // the old pantheons' are there for anyone who reaches space from the new world.
 function grwChapter() {   // (in the new world, each frame: has he reached the House of the Twelve?)
-  if (!GRW?.mount || GRW_CH1.done || PL.on) return; const p = player.pos;
+  if (!GRW?.mount || GRW_CH1.done || PL.on || SG.on) return; const p = player.pos;
   if (Math.hypot(p.x - MOUNT.x, p.z - MOUNT.z - 172) > 90 || p.y < SUMMIT - 6 || p.y > SUMMIT + 60) return;
   GRW_CH1.done = true; try { localStorage.setItem('icarus.greece.ch1', '1'); } catch {}
   toast('THE END OF CHAPTER ONE · ZEUS OPENS THE SKY · FLY ON UP OVER THE SUMMIT, INTO THE DARK'); shock(p.x, p.y + 4, p.z, 0xfff0c0, 60, 1.2);
@@ -45121,7 +45979,7 @@ setTimeout(() => xoHold(() => {
   state = 'title';
   titleStart();
   warmPrograms();
-  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window.__icarus = { GRW, KNO, knoItems, GRS, grSpot, grSite, GR_PLACES, GRW_CH1, FW, fwOf, FAITHS, plEnter, czCell, COSMOS, grwGo, grwPut, grwQ, grwCoarse, WAR, warStart, warSkip, ZOM, zomStart, zomEnd, zomHeard, zomHit, MON, monHurt, monHeard, monHit, CONJ, FOES, conjGift, conjHappen, conjPrice, PATRON, WX, conjAsk, conjHear, conjOrder, conjSpawn, conjKit, conjClean, conjSettle, conjHeard, conjNet, keyCard, toast, AEON, AEON_K, aeonBolt, cosmosEnter, aeonVisit, aeonPath, aeonInit, updateAeons, aeonCosmos, PAL, palGround, palHit, palIn, TRK, palTrinket, palTrinketNear, PAL_TRINKETS, palLift, palPadNear, palLife, PRUN, palSleep, palBedNear, palStationNear, palGame, updatePalace, mapCross, czGo, cosmosMap, COSMOS, HY, mapCv: typeof mapCv !== 'undefined' ? mapCv : null, OSTAR, SANCT, TABLE, ostarAt, ostarGive, gotOly, pillarLight, perchLook, ROCK, ROCKK, rockSpot, rockFixed, rockFront, rockMake, rockBreak, mineSwing, gotMine, DROP, dropAdd, GATHER, gatherAct, errandNear, axeCheck, axeHeph, atForge, RECIPES, CRAFT, craftRows, craftRowDo, craftMake, bldList, invHas, DREAM, dreamSkip, topAt, surfAt, structHit, roostFind, dir3, MOUSE, turnForm, turnMan, turnBird, wingsOut, armsOut, TURNC, updatePerch, get camYaw() { return camYaw; }, get time() { return time; }, agBuild, agWeb, agReach, agSpans, agWool, agStill, agNear, AGM, agmRocks, agmIgnite, agmGround, agmPieces, agmBurnAt, agDeck, agmAct, FSH, fshTo, fshOn, fshNow, fshK, fshHeard, fshCpu, fbCpuHit, cpuPractice, MO, MODES, MOV, GP, SD, sdAtk, sdAlt, sdDo, sdEnd, CF, cfAt, cfBase, cfDo, cfHas, LG, lgPass, TR, trKey, LD, ldStep, ldCell: (x, z) => gpCell(x, z), gpAt, ldPct, kingZone, kingIn, tagPass, tagBurn, zbTurn, psSnap, psDo, jgSet, jgHit, moKey, moList, moCall, moStart, moWin, moKO, moRevive, moSay, moGot, moStep, moBoard, moBest, hgTake, hgY, svAdd, FB, fbFire, fbWind, fbSteer, fbMake, fbBlow, fbHeard, gotFb, teamOf, sameSide, INKW, MD, mdShotAt, mdEval, mdHeard, mdReady, mdCamOn, ARES_L, PW, matchSlot, mdK, xrayStep, HL, UVOLC, hadesWhere, hlWhat, hadesLand, underBase, lavaLight, REEF, SEALOOK, SEAK, reefK, reefSite, agentsMenu, AGW, landable, apClear, DIR, dirAdjust, dirAuto, dirFind, dirParse, dirPlace, dirPose, dirSay, dirStart, dpAnswer, qlGo, qlWhere, qlActive, qlTracked, FLIP, flipTo, flyAsk, flyLocal, flyCompile, flyRun, WRE, wreathFound, wreathPass, gotWreath, DECREE, decree, gotDecree, decreeDo, keeperAct, regReport, regNote, REG, RWAVE, waveAdd, waveTarget, waveRaise, gotWave, proWaveWarn, PRO_C, CHUNK, INV, FELL, CHOP, PLANT, BLD, PIECES, FORGE, treeFront, chopSwing, chopHit, fellStart, plantHere, plantAdd, bagShow, bldMode, bldPlace, bldTake, bldAim, pieceWhy, gotBld, gotFell, axeBegin, axeGot, axeForge, axeObj, invSave, invLoad, XF, NOTE, hushed, gotXf, xfOffer, xfAnswer, xfKey, xfEnd, xfStop, xfName, xfKind, xfShort, xfSdpOk, xfTrim, xfKnown, xfWho, xfTarget, xfCant, xfGone, xfShun, xfRekey, xfChoose, xfConfirm, xfNoteCmd, xfFileCmd, xfFilesCmd, xfList, xfSave, xfForget, xfRecStart, xfRecEnd, xfPack, xfPlay, xfNoteStop, xfWav, muEnc, muDec, xfCardDraw, xfAllOff, vcTrack, courierRelease, dropPeer, quiet, flood, shardShift, updatePart, NPCS, NPC_N, npcWho, npcHandle, npcStyle, npcCtx, npcThem, npcSees, npcAsk, npcAt, npcOn, npcHost, npcNoticed, npcHeard, npcSay, npcDm, updateNpcs, symSeal, symOpen, eyeRead, gotEye, CH, FAC, EYES, facKeep, chList, chNext, chShow, sendCh, gotDm, gotFc, gotFi, gotGod, factionCmd, messageCmd, courier, COUR, keeperLook, peerLook, birdDetail, wingGeos, KEEPER, bigName, SMALL, small, updateSmall, smallV, DAD, proAnswer, proTalkEnd, proTalkStep, CAMB, camBlendFrom, MGROUPS, menuGroup, menuDrawer, swimWings, SWIMT, stoneParts, stoneHit, BIG, warmPrograms, finishPrograms, WARM, get tierIdx() { return tierIdx; }, RG, AIM, ringsCmd, arenaFor, SAFE_R, updateAim, riseFromDeep, CIRC, circleStart, circleAim, cretePeer, updateNewcomer, matchCmd, matchStop, matchAgain, matchEnd, pylonBlaze, warStat, ringBlaze, perchClear, TAILS, tailPose, resetPose, toHumanTest: () => { const p = player; p.form = 'human'; p.cine = null; p.scale = 1; p.wings = false; p.perch = false; p.takeoff = null; p.tumble = false; p.sub = null; p.climb = null; p.vel.set(0, 0, 0); resetPose(); }, CARRY, partShift, AG, agTake, agSite, agCommand, agStanding, TOAST, ALPS, alpAt, MINTRO, matchSetOut, matchLeave, matchCpu, xrMode, xrRein, xrHear, RIDER, BIRD, birdHear, birdAuto, birdPet, birdTrick, birdRings, DP, dpHear, dpParse, dpExit, PART, GFLY, gflyStart, gflyEnd, gflyMount, gflyLeap, gflyLand, tourStart, airSay, DEEP, BIRDS, seaGust, currentAt, MATCH, matchWar, matchChallenge, gotMatch, matchOut, matchBoom, updateMatch, GODM, godMode, godDash, TRON, tronHit, tronTake, M3, STATS, AUTH, AREA, areaEnter, areaName, statsTick, statsSend, agentAsk, authShow, LIVE, menuGo, menuTap, MORPH, DIS, updateAsh, overheard, VFAST, chatCommand, MOD, get heroName() { return heroName; }, FAR, YIELDS, QL, qlShow, qlUpdate, itemMake, grantItem, questFinished, gotQshare, IS, wingLeap, startClimbStone, LIVING, ringPass, torchBurst, STOOP, stoopPull, CRAGS, cragsBuild, FOLDW, BIRDI, phxAlive, updateTakeoff, TORCH, torchStart, houseJoin, houseLeave, houseRings, myHouses, PV, XALB, xalbOpen, xalbGo, gotCrater, godPresence, PRES, showForm, birdK, birdPow, PLACE, placeNow, updatePlaces, proDrown, PRO_CLIMB, PRO_FAIL, gotLook, gotTear, gotKick, xmapPinch, lookWear, sagaStart, sagaAdvance, questEvent, GLITCH, PHX_S, godSound, LOOK, LOOK_SETS, lookApply, lookShow, lookAsk, lookCode, lookFrom, POOL, obsidianAt, updatePools, DRIFT, driftAdd, driftBlast, TEAR, leaveTalk, stick, keys, A3, XM, XMAP, xmapShow, xmapStep, xrMenuShow, xrMenuStep, xrMenuAt, xrMenuDo, handsToggle, xrStep, torchLight, audienceBegin, audienceEnd, CAVE, caveSite, caveHang, underRoof, caveDown, caveUp, ROCKS, meteoraAt, parthenonAt, stoneBuild, updateStone, TOMB, placeTombs, MEMO, REC, recStart, recStop, memoGo, momentNow, albumView, SNOW, WP, wpAdd, wpSelect, wpCycle, wpMarkHere, wpShare, guideWind, gotGuide, SHR, heldBy, UIL, WT, worldTitle, renameSelf, titleCard, CROWN, crownHit, updateCrownLife, FISH, fishCook, fishThrow, boilWater, VULT, vultSpawn, vultKill, airNova, GUIDE, guideShow, guideAsk, guideWhere, godTheme, THEME, MFX, INAPP, playUpright, startPlunge, divePose, CAMS, camClear, proBeat, buildCrete, TRACK, trackPeer, followPeer, aimPeer, peerNear, unfriend, FASK, gotFriend, gotTrail, trailAdopt, trailJoin, netTrail, updateCurrents, arenaPeerAt, GREAT, greatBegin, greatDone, greatFor, updateGreat, throwBolt, rankOf, might, learnSelf, raceBuild, raceEnd, isleOf, zeusHearth, findPrometheus, otherById, NEWC, watchCrete, gotWarp, RBEAM, remoteBeam, WATER, SCORCH, scorch, terrainAt, updateSkim, tsunamis, PERCH, perchSeek, perchGo, SESSION, FALLS, waterfalls, updateFalls, gotState, warpToPeer, mapP, mapTurn, mapNorth, mapPick, mapBirdAt, mapSX, mapSY, mapZoom, FACE, faceApply, faceCode, faceDecode, CRETE, creteWorld, aloneNow, proNet, CRATERS, crater, floodAt, RELIEF, mapMode, mapCells, HALO, paintSelf, capeFx, HEAVEN, stars, starMat, skyMat, TW, twisterSpawn, updateTwisters, DUNE, duneK, DUST, dustAt, dustFront, SQ, squallAt, squallsNear, VM, WC, wxGround, updateAir, SIZ, humanDive, overHeight, SHUN, shun, peerNamed, chatSay, ALBUM, albumAdd, albumShow, photoLive, landPose, SHOTS, photoCycle, biomeAt, biomeW, buildHadesHall, HEALTH, healthShow, healthDraw, healthLevel, updateHealth, setName, QUIET, applyQuiet, vcSeal, vcOpen, vcKey, VK, vcNear, voiceOn, SLIP, slipstream, ARENA, arenaCourse, arenaPass, arenaFinish, arenaClaim, gotArena, arenaMerge, hermesSendsOn, questOf, leapFromWater, spaceAction, ERUPT, erupt, launchBomb, RIV, riverNear, toBird, setLetters: v => { asciiOn = !!v; resize(); }, menuRefresh, talkChips, get GMORPH() { return GMORPH; }, startMorph, sampleShape, toneNow, xrGestures, XRG, godFire, godBloom, godWind, godQuake, godTime, QUAKE, TSHIFT, MENU, menuShow, menuItems, TAPAT, HIGH, HIGHT, buildHigh, FLOWERS, flowerAt, flowerCol, scorchFlowers, groundKind, footfall, SLOPE, cellRT, cellRT2, cellMat, glyphs, TITLE_SYNC, titleBurn, songHold, get VOCAL_AT() { return VOCAL_AT; }, PRAY, startPrayer, seatNear, seatOf, choosePatron, prayPose, updatePrayPrompt, EXPLAIN, showExplainer, GUST, gustBlow, gustFinish, gustAt, gustMake, gotWind, gustSend, updateGusts, STYX, styxAt, FERRY, startFerry, ferryStep, UD, udSpawn, udClear, udKill, nova, updateUndead, updateStyx, placeStyx, placeFixed, placeNamed, FOOT_SHOTS, PANTHEON, buildPantheon, PATRON, PATRONS, setPatron, showPatron, FRIENDS, befriend, ringPassed, gotRing, updateFriends, perchLand, perchUp, FLIES, updateFlies, AP, voiceParse, voiceDo, voiceRun, updateAuto, gazePoint, apMark, SH, SHAPES, shapeshift, shiftWord, startShift, endShift, builtinShape, xrLeave, xrCull, fakeHand, xrStart, xrFP, xrEye, xrArms, xrBody, xrFollow, xrHint, BLAZE, ignite, igniteNear, treesNear, WX, wxAt, godWeather, joinStorm, updateWeather, VOLCANOES, GRASS, inLava, updateLava, buildVolcano, CLOTH, animateCape, CHAT, chatLine, openChat, closeChat, sendChat, gotChat, snapPhoto, newShot, quad, divine, LOOKS, roomAt, chapel, impactPose, TUT, teach, LESSONS, cloudStorm, VC, vcCall, vcNew, gotRtc, gotFx, netFx, setMicMuted, FS, fsCheck, goFull, WR, flyWings, featherFx, respawnTop, setManWingsLR, inkOutline, who, whoList, updateWho, trail, spawnTrail, passHoop, nextHoop, hoopMat, godSay, fallbackNext, titleFly, titlePress, titleAsk, proPress, zeusSpeaks, zeusAt, death, phoenix, emit, burst, sunDir, setWings, setBurn, worldFx, scene, renderer, set flash(v) { flash = v; }, makeFireMat, fireMat, peerOf, avatarOf, paintPeer, peerHue, XR, xrFrame, xrMove, xrInput, xrHud, xrHudMake, WORLD, worldLook, worldSync, worldFlush, worldMark, placeShrines, saveData, postMat, pro, startPrologue, endPrologue, proSkip, placeTemple, setJet, applyAct, grantPerk, startTitans, strike, scare, setQuest, setDay: v => { dayT = v; }, get dayT() { return dayT; }, get storm() { return storm; }, titans, perks, others, temples, jet, hoops, photo, openPhoto, closePhoto, photoPreset, mapV, quests, startWarp, openMap, closeMap, warp, godById, player, BEACONS, gods, story, cinema, get state() { return state; }, get realm() { return realm; }, UNDER, hades, audio, NET, netSay, knocked, chunks, hitTest, dbgCam, setCamYaw: v => { camYaw = v; }, cam, body, PT, PC, jump, startClimb, startTrip, setCurl, applyMirror, meant, startCam, stopCam, ending, get endReady() { return endReady; }, dlg, human, setStorm: v => { storm = v; }, ear, noise, spoke, hail, sendOn, chainInfo, nextUnmet, get order() { return GOD_ORDER; }, flocks, souls, SPECIES_ALL: SPECIES, API, spawnBolt, CLOUD_SEA, cloudKinds, cloudTrail, get rain() { return rainAmt; }, forestAt, buildChunk, enterSea, tsunami, ripple, SEA, SHORE, skim, waterMat, waterY, setRealm, startEnding, talk, flags, pyres, pillars, pressSpace, becomeHuman, kindle, groundAt, heard, voiceCommand, saveGame, TEMPLE, MYKONOS, stats, mic, camera, startTalk, endTalk, applyTier, spawnGod, die, skyIslands, windmills, SPECIES, nearAnimal, SUMMIT, EDGE, MOUNT, SKY_LIMIT, START, SMOKE, SOOT, smokePuff, sootWet, paintFire, growTreeA, accToGeo, decoMat, SKID, skidAt, skidFrom, skidHeat, updateSkid, FAN, fanAt, fanBlaze, fanFlap, fanPass, gotFan, RR, rrJoin, rrMine, rrFetch, rrPlace, rrLayout, gotRjoin, XO, aeonAir, aeonSay, RGS, rgStep, BRAZ, brazCatch, gotBraz, updateBraz, get RING_DONE() { return RING_DONE; }, step: n => { for (let i = 0; i < n; i++) tick(1 / 60); } };
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) window.__icarus = { SG, SG_M, SG_FRONTS, SG_TALKS, SG_STEP, sgBoot, sgRise, sgNight, sgBoard, sgBoardPick, sgBoardHeard, sgGoFront, sgNextStep, sgStepEnd, sgMissionEnd, sgHourPass, sgTalkTo, sgDawn, sgPicked, sgHear, sgThreadsShow, sgFilmSkip, sgTitanHurt, sgTitanDown, sgCenter, sgApproach, sgAnvil, sgHouse, sgSave, GRW, KNO, knoItems, GRS, grSpot, grSite, GR_PLACES, GRW_CH1, FW, fwOf, FAITHS, plEnter, czCell, COSMOS, grwGo, grwPut, grwQ, grwCoarse, WAR, warStart, warSkip, ZOM, zomStart, zomEnd, zomHeard, zomHit, MON, monHurt, monHeard, monHit, CONJ, FOES, conjGift, conjHappen, conjPrice, PATRON, WX, conjAsk, conjHear, conjOrder, conjSpawn, conjKit, conjClean, conjSettle, conjHeard, conjNet, keyCard, toast, AEON, AEON_K, aeonBolt, cosmosEnter, aeonVisit, aeonPath, aeonInit, updateAeons, aeonCosmos, PAL, palGround, palHit, palIn, TRK, palTrinket, palTrinketNear, PAL_TRINKETS, palLift, palPadNear, palLife, PRUN, palSleep, palBedNear, palStationNear, palGame, updatePalace, mapCross, czGo, cosmosMap, COSMOS, HY, mapCv: typeof mapCv !== 'undefined' ? mapCv : null, OSTAR, SANCT, TABLE, ostarAt, ostarGive, gotOly, pillarLight, perchLook, ROCK, ROCKK, rockSpot, rockFixed, rockFront, rockMake, rockBreak, mineSwing, gotMine, DROP, dropAdd, GATHER, gatherAct, errandNear, axeCheck, axeHeph, atForge, RECIPES, CRAFT, craftRows, craftRowDo, craftMake, bldList, invHas, DREAM, dreamSkip, topAt, surfAt, structHit, roostFind, dir3, MOUSE, turnForm, turnMan, turnBird, wingsOut, armsOut, TURNC, updatePerch, get camYaw() { return camYaw; }, get time() { return time; }, agBuild, agWeb, agReach, agSpans, agWool, agStill, agNear, AGM, agmRocks, agmIgnite, agmGround, agmPieces, agmBurnAt, agDeck, agmAct, FSH, fshTo, fshOn, fshNow, fshK, fshHeard, fshCpu, fbCpuHit, cpuPractice, MO, MODES, MOV, GP, SD, sdAtk, sdAlt, sdDo, sdEnd, CF, cfAt, cfBase, cfDo, cfHas, LG, lgPass, TR, trKey, LD, ldStep, ldCell: (x, z) => gpCell(x, z), gpAt, ldPct, kingZone, kingIn, tagPass, tagBurn, zbTurn, psSnap, psDo, jgSet, jgHit, moKey, moList, moCall, moStart, moWin, moKO, moRevive, moSay, moGot, moStep, moBoard, moBest, hgTake, hgY, svAdd, FB, fbFire, fbWind, fbSteer, fbMake, fbBlow, fbHeard, gotFb, teamOf, sameSide, INKW, MD, mdShotAt, mdEval, mdHeard, mdReady, mdCamOn, ARES_L, PW, matchSlot, mdK, xrayStep, HL, UVOLC, hadesWhere, hlWhat, hadesLand, underBase, lavaLight, REEF, SEALOOK, SEAK, reefK, reefSite, agentsMenu, AGW, landable, apClear, DIR, dirAdjust, dirAuto, dirFind, dirParse, dirPlace, dirPose, dirSay, dirStart, dpAnswer, qlGo, qlWhere, qlActive, qlTracked, FLIP, flipTo, flyAsk, flyLocal, flyCompile, flyRun, WRE, wreathFound, wreathPass, gotWreath, DECREE, decree, gotDecree, decreeDo, keeperAct, regReport, regNote, REG, RWAVE, waveAdd, waveTarget, waveRaise, gotWave, proWaveWarn, PRO_C, CHUNK, INV, FELL, CHOP, PLANT, BLD, PIECES, FORGE, treeFront, chopSwing, chopHit, fellStart, plantHere, plantAdd, bagShow, bldMode, bldPlace, bldTake, bldAim, pieceWhy, gotBld, gotFell, axeBegin, axeGot, axeForge, axeObj, invSave, invLoad, XF, NOTE, hushed, gotXf, xfOffer, xfAnswer, xfKey, xfEnd, xfStop, xfName, xfKind, xfShort, xfSdpOk, xfTrim, xfKnown, xfWho, xfTarget, xfCant, xfGone, xfShun, xfRekey, xfChoose, xfConfirm, xfNoteCmd, xfFileCmd, xfFilesCmd, xfList, xfSave, xfForget, xfRecStart, xfRecEnd, xfPack, xfPlay, xfNoteStop, xfWav, muEnc, muDec, xfCardDraw, xfAllOff, vcTrack, courierRelease, dropPeer, quiet, flood, shardShift, updatePart, NPCS, NPC_N, npcWho, npcHandle, npcStyle, npcCtx, npcThem, npcSees, npcAsk, npcAt, npcOn, npcHost, npcNoticed, npcHeard, npcSay, npcDm, updateNpcs, symSeal, symOpen, eyeRead, gotEye, CH, FAC, EYES, facKeep, chList, chNext, chShow, sendCh, gotDm, gotFc, gotFi, gotGod, factionCmd, messageCmd, courier, COUR, keeperLook, peerLook, birdDetail, wingGeos, KEEPER, bigName, SMALL, small, updateSmall, smallV, DAD, proAnswer, proTalkEnd, proTalkStep, CAMB, camBlendFrom, MGROUPS, menuGroup, menuDrawer, swimWings, SWIMT, stoneParts, stoneHit, BIG, warmPrograms, finishPrograms, WARM, get tierIdx() { return tierIdx; }, RG, AIM, ringsCmd, arenaFor, SAFE_R, updateAim, riseFromDeep, CIRC, circleStart, circleAim, cretePeer, updateNewcomer, matchCmd, matchStop, matchAgain, matchEnd, pylonBlaze, warStat, ringBlaze, perchClear, TAILS, tailPose, resetPose, toHumanTest: () => { const p = player; p.form = 'human'; p.cine = null; p.scale = 1; p.wings = false; p.perch = false; p.takeoff = null; p.tumble = false; p.sub = null; p.climb = null; p.vel.set(0, 0, 0); resetPose(); }, CARRY, partShift, AG, agTake, agSite, agCommand, agStanding, TOAST, ALPS, alpAt, MINTRO, matchSetOut, matchLeave, matchCpu, xrMode, xrRein, xrHear, RIDER, BIRD, birdHear, birdAuto, birdPet, birdTrick, birdRings, DP, dpHear, dpParse, dpExit, PART, GFLY, gflyStart, gflyEnd, gflyMount, gflyLeap, gflyLand, tourStart, airSay, DEEP, BIRDS, seaGust, currentAt, MATCH, matchWar, matchChallenge, gotMatch, matchOut, matchBoom, updateMatch, GODM, godMode, godDash, TRON, tronHit, tronTake, M3, STATS, AUTH, AREA, areaEnter, areaName, statsTick, statsSend, agentAsk, authShow, LIVE, menuGo, menuTap, MORPH, DIS, updateAsh, overheard, VFAST, chatCommand, MOD, get heroName() { return heroName; }, FAR, YIELDS, QL, qlShow, qlUpdate, itemMake, grantItem, questFinished, gotQshare, IS, wingLeap, startClimbStone, LIVING, ringPass, torchBurst, STOOP, stoopPull, CRAGS, cragsBuild, FOLDW, BIRDI, phxAlive, updateTakeoff, TORCH, torchStart, houseJoin, houseLeave, houseRings, myHouses, PV, XALB, xalbOpen, xalbGo, gotCrater, godPresence, PRES, showForm, birdK, birdPow, PLACE, placeNow, updatePlaces, proDrown, PRO_CLIMB, PRO_FAIL, gotLook, gotTear, gotKick, xmapPinch, lookWear, sagaStart, sagaAdvance, questEvent, GLITCH, PHX_S, godSound, LOOK, LOOK_SETS, lookApply, lookShow, lookAsk, lookCode, lookFrom, POOL, obsidianAt, updatePools, DRIFT, driftAdd, driftBlast, TEAR, leaveTalk, stick, keys, A3, XM, XMAP, xmapShow, xmapStep, xrMenuShow, xrMenuStep, xrMenuAt, xrMenuDo, handsToggle, xrStep, torchLight, audienceBegin, audienceEnd, CAVE, caveSite, caveHang, underRoof, caveDown, caveUp, ROCKS, meteoraAt, parthenonAt, stoneBuild, updateStone, TOMB, placeTombs, MEMO, REC, recStart, recStop, memoGo, momentNow, albumView, SNOW, WP, wpAdd, wpSelect, wpCycle, wpMarkHere, wpShare, guideWind, gotGuide, SHR, heldBy, UIL, WT, worldTitle, renameSelf, titleCard, CROWN, crownHit, updateCrownLife, FISH, fishCook, fishThrow, boilWater, VULT, vultSpawn, vultKill, airNova, GUIDE, guideShow, guideAsk, guideWhere, godTheme, THEME, MFX, INAPP, playUpright, startPlunge, divePose, CAMS, camClear, proBeat, buildCrete, TRACK, trackPeer, followPeer, aimPeer, peerNear, unfriend, FASK, gotFriend, gotTrail, trailAdopt, trailJoin, netTrail, updateCurrents, arenaPeerAt, GREAT, greatBegin, greatDone, greatFor, updateGreat, throwBolt, rankOf, might, learnSelf, raceBuild, raceEnd, isleOf, zeusHearth, findPrometheus, otherById, NEWC, watchCrete, gotWarp, RBEAM, remoteBeam, WATER, SCORCH, scorch, terrainAt, updateSkim, tsunamis, PERCH, perchSeek, perchGo, SESSION, FALLS, waterfalls, updateFalls, gotState, warpToPeer, mapP, mapTurn, mapNorth, mapPick, mapBirdAt, mapSX, mapSY, mapZoom, FACE, faceApply, faceCode, faceDecode, CRETE, creteWorld, aloneNow, proNet, CRATERS, crater, floodAt, RELIEF, mapMode, mapCells, HALO, paintSelf, capeFx, HEAVEN, stars, starMat, skyMat, TW, twisterSpawn, updateTwisters, DUNE, duneK, DUST, dustAt, dustFront, SQ, squallAt, squallsNear, VM, WC, wxGround, updateAir, SIZ, humanDive, overHeight, SHUN, shun, peerNamed, chatSay, ALBUM, albumAdd, albumShow, photoLive, landPose, SHOTS, photoCycle, biomeAt, biomeW, buildHadesHall, HEALTH, healthShow, healthDraw, healthLevel, updateHealth, setName, QUIET, applyQuiet, vcSeal, vcOpen, vcKey, VK, vcNear, voiceOn, SLIP, slipstream, ARENA, arenaCourse, arenaPass, arenaFinish, arenaClaim, gotArena, arenaMerge, hermesSendsOn, questOf, leapFromWater, spaceAction, ERUPT, erupt, launchBomb, RIV, riverNear, toBird, setLetters: v => { asciiOn = !!v; resize(); }, menuRefresh, talkChips, get GMORPH() { return GMORPH; }, startMorph, sampleShape, toneNow, xrGestures, XRG, godFire, godBloom, godWind, godQuake, godTime, QUAKE, TSHIFT, MENU, menuShow, menuItems, TAPAT, HIGH, HIGHT, buildHigh, FLOWERS, flowerAt, flowerCol, scorchFlowers, groundKind, footfall, SLOPE, cellRT, cellRT2, cellMat, glyphs, TITLE_SYNC, titleBurn, songHold, get VOCAL_AT() { return VOCAL_AT; }, PRAY, startPrayer, seatNear, seatOf, choosePatron, prayPose, updatePrayPrompt, EXPLAIN, showExplainer, GUST, gustBlow, gustFinish, gustAt, gustMake, gotWind, gustSend, updateGusts, STYX, styxAt, FERRY, startFerry, ferryStep, UD, udSpawn, udClear, udKill, nova, updateUndead, updateStyx, placeStyx, placeFixed, placeNamed, FOOT_SHOTS, PANTHEON, buildPantheon, PATRON, PATRONS, setPatron, showPatron, FRIENDS, befriend, ringPassed, gotRing, updateFriends, perchLand, perchUp, FLIES, updateFlies, AP, voiceParse, voiceDo, voiceRun, updateAuto, gazePoint, apMark, SH, SHAPES, shapeshift, shiftWord, startShift, endShift, builtinShape, xrLeave, xrCull, fakeHand, xrStart, xrFP, xrEye, xrArms, xrBody, xrFollow, xrHint, BLAZE, ignite, igniteNear, treesNear, WX, wxAt, godWeather, joinStorm, updateWeather, VOLCANOES, GRASS, inLava, updateLava, buildVolcano, CLOTH, animateCape, CHAT, chatLine, openChat, closeChat, sendChat, gotChat, snapPhoto, newShot, quad, divine, LOOKS, roomAt, chapel, impactPose, TUT, teach, LESSONS, cloudStorm, VC, vcCall, vcNew, gotRtc, gotFx, netFx, setMicMuted, FS, fsCheck, goFull, WR, flyWings, featherFx, respawnTop, setManWingsLR, inkOutline, who, whoList, updateWho, trail, spawnTrail, passHoop, nextHoop, hoopMat, godSay, fallbackNext, titleFly, titlePress, titleAsk, proPress, zeusSpeaks, zeusAt, death, phoenix, emit, burst, sunDir, setWings, setBurn, worldFx, scene, renderer, set flash(v) { flash = v; }, makeFireMat, fireMat, peerOf, avatarOf, paintPeer, peerHue, XR, xrFrame, xrMove, xrInput, xrHud, xrHudMake, WORLD, worldLook, worldSync, worldFlush, worldMark, placeShrines, saveData, postMat, pro, startPrologue, endPrologue, proSkip, placeTemple, setJet, applyAct, grantPerk, startTitans, strike, scare, setQuest, setDay: v => { dayT = v; }, get dayT() { return dayT; }, get storm() { return storm; }, titans, perks, others, temples, jet, hoops, photo, openPhoto, closePhoto, photoPreset, mapV, quests, startWarp, openMap, closeMap, warp, godById, player, BEACONS, gods, story, cinema, get state() { return state; }, get realm() { return realm; }, UNDER, hades, audio, NET, netSay, knocked, chunks, hitTest, dbgCam, setCamYaw: v => { camYaw = v; }, cam, body, PT, PC, jump, startClimb, startTrip, setCurl, applyMirror, meant, startCam, stopCam, ending, get endReady() { return endReady; }, dlg, human, setStorm: v => { storm = v; }, ear, noise, spoke, hail, sendOn, chainInfo, nextUnmet, get order() { return GOD_ORDER; }, flocks, souls, SPECIES_ALL: SPECIES, API, spawnBolt, CLOUD_SEA, cloudKinds, cloudTrail, get rain() { return rainAmt; }, forestAt, buildChunk, enterSea, tsunami, ripple, SEA, SHORE, skim, waterMat, waterY, setRealm, startEnding, talk, flags, pyres, pillars, pressSpace, becomeHuman, kindle, groundAt, heard, voiceCommand, saveGame, TEMPLE, MYKONOS, stats, mic, camera, startTalk, endTalk, applyTier, spawnGod, die, skyIslands, windmills, SPECIES, nearAnimal, SUMMIT, EDGE, MOUNT, SKY_LIMIT, START, SMOKE, SOOT, smokePuff, sootWet, paintFire, growTreeA, accToGeo, decoMat, SKID, skidAt, skidFrom, skidHeat, updateSkid, FAN, fanAt, fanBlaze, fanFlap, fanPass, gotFan, RR, rrJoin, rrMine, rrFetch, rrPlace, rrLayout, gotRjoin, XO, aeonAir, aeonSay, RGS, rgStep, BRAZ, brazCatch, gotBraz, updateBraz, get RING_DONE() { return RING_DONE; }, step: n => { for (let i = 0; i < n; i++) tick(1 / 60); } };
   if (window.__icarus) Object.assign(window.__icarus, { cpusCmd, MOD, die, deathLine, deathTell, gotDied, chatCommand, stopCmd, PANTHEON, AG, agTake, AGX, agxPoll, agxSend, agxDraw, agxTab, agxAt, agxHear, agxCommand, CH, chShow, sendChat, AGC, agCardOpen, agCardClose, agCardAct, areaBar, auiQuest, axeObj, chatLine, openChat, closeChat, chatFilter, STV, statsOpen, statsClose, statsGo, statsPages, statsMapOut, UISZ, uiSizeSet, AUID, auiDom, auiMarks, UIB, toast });
   if (window.__icarus) Object.assign(window.__icarus, { FLY, flyDrag, airLift });
   if (window.__icarus) Object.assign(window.__icarus, { XO, xoToSpace, xoCross, xoAdmin, xoPeer, xoSkyGot, xoWrite, xoStadium, gotState, COSMOS, czForm, PL });   // (tests: the crossing)
