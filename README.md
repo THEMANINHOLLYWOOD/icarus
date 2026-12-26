@@ -25,6 +25,7 @@ scripted gods and no shared world. To turn the rest on, put keys in `.env.local`
 | `ELEVENLABS_API_KEY` | gods' voices |
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | the shared world: other players, voice chat |
 | `SUPABASE_SECRET_KEY` | saving marks in the shared world (server only) |
+| `POSTHOG_KEY` | counting what people do (a PostHog project's public key; see below) |
 
 The database schema is in `supabase/world.sql`.
 
@@ -54,6 +55,15 @@ the opening war, the waves of the dead, Talos, and the way out to the worlds of 
 - `&faiths` shows the living faiths' worlds in space, which wait for agreement before anyone else sees them.
 - A deployed copy must carry `world/` (the module and the built tiles) or the switch does nothing.
 - What the map is made from, and the credit that must ship with it, is in `DATA_SOURCES.md`.
+
+### What is counted
+
+With `POSTHOG_KEY` set, the live site sends events to PostHog through its own address (`/ph`): came in, started, first
+flight, how far into the story, that a god was talked to (never what was said), joined others, left and after how long,
+frames per second, errors. Never sent: anything said or typed, names, the travel code, pairing codes, what is in an
+address after the question mark. No visit is recorded, nobody is identified or made a profile of, Do Not Track is kept
+to, and in Europe nothing is kept on the device. Nothing is counted on localhost or a preview. It is one section of
+`index.html` ("counting (PostHog)"); `ph-lib.js` is posthog-js 1.467.13 exactly as published (Apache 2.0).
 
 ## Controls
 

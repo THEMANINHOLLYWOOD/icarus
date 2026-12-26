@@ -265,6 +265,14 @@ The new world now opens on a war he plays instead of the film (the film is still
 - [ ] **Voices and free talk need the keys:** on the live site the characters answer in their own words and voices; without keys (a preview, or offline) the lines still work and what you say is matched to the lines by its words.
 - [ ] **Not done:** the war has no music of its own yet; beasts are the game's own animals made enormous, not modelled monsters; the memories are one task or two each, not whole levels.
 
+## Counting (PostHog) (26 December)
+
+On its own branch (`Andress-MacBook-Pro/posthog`), not live until you say. Tested with everything it would send caught on this Mac and read; nothing has gone to PostHog yet.
+
+- [ ] **What it sends:** came in (and how long the title took), started, prologue done, first flight, talked to a god (which god and for how long, never the words), met a god, chose a patron, under the sea, space, joined others, a match, died, the war's acts and missions, each thread tied (the game's own sentence), each memory lived, left (after how long, and how far), frames per second, the first few errors.
+- [ ] **What it never sends:** anything said or typed, names, the travel code, pairing codes, what follows the question mark in an address (but the game's own switches). No recording of a visit: this game writes chat, names and the travel code into its own picture. Nobody is identified; no profiles. Do Not Track and Global Privacy Control switch it off; in Europe nothing is kept on the device.
+- [ ] **To go live it needs:** the branch merged and deployed, and `POSTHOG_KEY` set on Vercel (production). Then a visit from a normal browser, and a look in PostHog for events with `$host` justkeepflying.com.
+
 ## The worlds of the faiths (2 December)
 
 Out in space from the new world, the nearest worlds that can be lived on each have a people and a faith: its house of worship (church, mosque, mandir, stupa, synagogue, gurdwara, Taoist temple, Shinto shrine, Jain temple, fire temple), its people round it, and one line from its own texts as you arrive. Beside them the old pantheons: the Norse hall and its ash, a pyramid, the Aztec great temple, a ziggurat. Tested by landing on each in a hidden browser and looking at pictures.
