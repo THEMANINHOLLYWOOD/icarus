@@ -263,7 +263,7 @@ The new world now opens on a war he plays instead of the film (the film is still
 - [ ] **Dawn:** Kronos comes up under the mountain with whoever of them still stands; the gods whose fronts held come (the others do not); the last bolts, Kronos, then every Titan stone at sunrise; Mnemosyne asks you to speak for her. Spared, she guides the memories; refused, her daughter Clio does, and remembers.
 - [ ] **The memories:** say "remember" or `/memory`. 36 chapters, two interludes and what remains, each at its place on the map in the part of whoever it is about: carry the infant Zeus to the cave and stand still when Cronus looks; Typhon over Thera; the Python; the fire in a fennel stalk; the flood and the riddle of the bones; Persephone's seeds; the sun's chariot; Argus and Medusa (strike only when their eyes close, and look away when they open); the Hydra (cut, then burn the neck); Orpheus (walk her out and never look back); the Clashing Rocks; Talos; the Minotaur; your own fall; the Sphinx (answer aloud); the apple; Aulis; Troy; the horse; the Cyclops, the Sirens; the twelve axe heads. The war and earlier memories come back (Artemis remembers who stood with her when the fleet is becalmed; Atlas remembers who spoke for him; the goddess who got the apple stands with you at Troy). Where you can go further than any old telling, the thread says "a story the Greeks never told".
 - [ ] **Voices and free talk need the keys:** on the live site the characters answer in their own words and voices; without keys (a preview, or offline) the lines still work and what you say is matched to the lines by its words.
-- [ ] **Not done:** the war has no music of its own yet; beasts are the game's own animals made enormous, not modelled monsters; the memories are one task or two each, not whole levels.
+- [ ] **Since 26 December** the war has music of its own and the monsters are sculpted (see below).
 
 ## Counting (PostHog) (26 December)
 
@@ -280,6 +280,24 @@ The title screen has a door to the new world and one back. Inside the new world,
 - [ ] **Any chapter, any order:** THE BOOK OF THE HEROES lists all of them; none has to be earned first.
 - [ ] **The night can be left and gone back to:** the doors keep it at the hour you left it.
 - [ ] **The new world keeps your things now:** a save of its own, begun as a copy of the first world's. The first world's save is never touched from there.
+
+## The monsters (26 December)
+
+Nineteen monsters, each sculpted, with bones and skin, in place of the game's own animals made enormous. In the new world say `/doors`, then THE MONSTERS, to go straight to any of them; the book's chapters lead to the same fights. Tested without sound by a program that plays them: all nineteen can be won, most in one to two minutes of game time; Cetus and Typhon take it three to four. **No person has fought one yet**, so how hard they feel is a guess.
+
+- [ ] **How a fight goes:** its opening, then two to four parts, each with a rule of its own (one line on the screen says what to do). Every blow shows on the ground or in the air before it lands. When it misses you, one weak place glows: go through it. On foot, press jump to roll.
+- [ ] **Danger:** what a monster takes from your fire the air does not give back; hitting it does. Nobody dies in a fight: at nothing you are lit again at the edge, it gets back a third of what you had taken, and it goes a little easier on you each time.
+- [ ] **Worth trying first:** Typhon (four parts, one of them on foot in a cave among his stolen sinews; he throws mountains and you turn them back), Cerberus (one head listens, one eats, one only guards), Medusa (look away), the Hydra (cut, then burn), the Sphinx (fly to the answer), the Minotaur (put a pillar between you).
+- [ ] **Kronos at dawn** is one of these fights now, in the war itself. With the forge lost there are five bolts to bring instead of three; every front you held makes it gentler.
+- [ ] **Say which are too easy, too hard, too long, or hard to read.** Not tried: a real phone, Safari.
+
+## The music of the new world (26 December)
+
+A score of its own: 43 pieces built on the climbing figure of the Icarus song, 122 beats to the minute, each in parts that come in as the danger rises. **It was made and checked by measuring; nobody has listened to it yet.** Listen for it in the rising, the board of the night, each front, the Titans, dawn, every monster, each book of the heroes, each faith's world, Talos and the waves of the dead.
+
+- [ ] **The theme is faint** in the rising, the forge, the talks, the heavy monsters, and the fourth book. Say if you want it plainer.
+- [ ] **Blows are heard before they land,** and the monster's name is beaten out on drums as it appears.
+- [ ] **The first world's music is not touched.**
 
 ## The worlds of the faiths (2 December)
 

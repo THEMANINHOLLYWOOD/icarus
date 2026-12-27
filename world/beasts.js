@@ -389,7 +389,7 @@ export function open(G, GM) {
         { n: 'HER SISTERS', tip: 'THEY CANNOT DIE · FLY', m: 'flee', far: 1900, toName: 'THE OPEN SEA' }] },
       cetus: { name: 'CETUS', line: 'it has come for andromeda', last: 'IT IS A REEF NOW', size: 7, reach: 8, girth: 2.2, speed: 32, turn: 1.0, swim: true, voice: 'moan', music: 'boss.sea', breath: 'water', move: 'circle', leap: 12, phases: [
         { n: 'IT FOLLOWS YOUR SHADOW', tip: 'LEAD IT ONTO THE ROCKS', hits: 3, weak: 'shoulder', weakName: 'THE SHOULDER', atks: ['lunge', 'sweep'], move: 'stalk', bait: true, openT: 1.8, stunSay: 'IT IS AGROUND · NOW', start: () => ang(6, 115, 'rock', { r: 16, y: G.WATER - 2 }), again: () => { if (!A.props.some(q => q.on)) ang(5, 115, 'rock', { r: 16, y: G.WATER - 2 }); } },
-        { n: 'ITS BLOOD IS IN THE WATER', tip: 'HIGH OVER THE WAVES, THEN DOWN', hits: 3, weak: 'shoulder', weakName: 'THE SHOULDER', atks: ['ring', 'breath', 'pull', 'lunge'], cd: 1.4 },
+        { n: 'ITS BLOOD IS IN THE WATER', tip: 'HIGH OVER THE WAVES, THEN DOWN', hits: 2, weak: 'shoulder', weakName: 'THE SHOULDER', atks: ['ring', 'breath', 'pull', 'lunge'], cd: 1.4 },
         { n: 'WHAT IS IN THE BAG', tip: 'HOLD IT UP · FACE THE BEAST', m: 'show', secs: 5, move: 'stalk', atks: ['lunge', 'ring'], cd: 2.4 }] },
       python: { name: 'PYTHON', line: 'it was here before the oracle was', last: 'THE PLACE IS CALLED PYTHO NOW', size: 6.6, reach: 8, girth: 1.7, speed: 30, turn: 1.1, voice: 'hiss', music: 'boss.serpent', breath: 'poison', leap: 11, phases: [
         { n: 'IN THE SMOKE', tip: 'IT COMES OUT OF THE SMOKE · TURN HARD', hits: 3, weak: 'throat', weakName: 'THE THROAT', atks: ['lunge', 'breath', 'sweep'] },

@@ -54,6 +54,10 @@ the opening war, the waves of the dead, Talos, and the way out to the worlds of 
   the story (the saga: design in `docs/superpowers/specs/2026-12-02-saga-design.md`, what the characters say back in
   `api/_saga.js`). `&saga=reset` starts it again, `&saga=off` leaves it out, `/threads` shows what was chosen,
   `/memory` the chapters.
+- Its own files, loaded only there: `world/beasts.js` (the monsters' fights; `world/bodies.js` their bodies),
+  `world/book.js` (the chapters), `world/faiths.js` (the living worlds), `world/score.js` (the music; the pieces are in
+  `music/score/`, made by `tools/score/`: `render.py all`, `render.py index`, then `check.py`). `index.html` hands them what
+  they need in one place (section: the new world's own files) and goes on without any that is missing.
 - The worlds of the faiths, out in space, are open to everyone since 26 December 2026; `&faiths=off` shuts the ten living ones.
 - A deployed copy must carry `world/` (the module and the built tiles) or the switch does nothing.
 - What the map is made from, and the credit that must ship with it, is in `DATA_SOURCES.md`.
