@@ -261,7 +261,7 @@ The new world now opens on a war he plays instead of the film (the film is still
 - [ ] **The missions:** ride Poseidon's current across the wave; bring people out to safety (swoop low to pick them up, three at a time); hold a gate or a forge against the dead (fly through them); carry Zeus's bolts, Demeter's rain, Hephaestus's weapons, the stones that seal the pit; put out Theia's lights; break the chains of the Hundred-Handed; and bring a Titan down by flying through the burning cracks in him. The gods fight around you with their elements.
 - [ ] **Choices, Until Dawn style:** a few lines with a clock running (saying nothing is an answer), or your own words, spoken or typed (T): whoever you are talking to answers in their own voice, and decides which of the lines you meant. What changed something becomes a thread: `/threads`.
 - [ ] **Dawn:** Kronos comes up under the mountain with whoever of them still stands; the gods whose fronts held come (the others do not); the last bolts, Kronos, then every Titan stone at sunrise; Mnemosyne asks you to speak for her. Spared, she guides the memories; refused, her daughter Clio does, and remembers.
-- [ ] **The memories:** say "remember" or `/memory`. 36 chapters, two interludes and what remains, each at its place on the map in the part of whoever it is about: carry the infant Zeus to the cave and stand still when Cronus looks; Typhon over Thera; the Python; the fire in a fennel stalk; the flood and the riddle of the bones; Persephone's seeds; the sun's chariot; Argus and Medusa (strike only when their eyes close, and look away when they open); the Hydra (cut, then burn the neck); Orpheus (walk her out and never look back); the Clashing Rocks; Talos; the Minotaur; your own fall; the Sphinx (answer aloud); the apple; Aulis; Troy; the horse; the Cyclops, the Sirens; the twelve axe heads. The war and earlier memories come back (Artemis remembers who stood with her when the fleet is becalmed; Atlas remembers who spoke for him; the goddess who got the apple stands with you at Troy). Where you can go further than any old telling, the thread says "a story the Greeks never told".
+- [ ] **The memories:** say "remember" or `/memory`. 57 chapters since 26 December (36 before, with two interludes), each at its place on the map in the part of whoever it is about: carry the infant Zeus to the cave and stand still when Cronus looks; Typhon over Thera; the Python; the fire in a fennel stalk; the flood and the riddle of the bones; Persephone's seeds; the sun's chariot; Argus and Medusa (strike only when their eyes close, and look away when they open); the Hydra (cut, then burn the neck); Orpheus (walk her out and never look back); the Clashing Rocks; Talos; the Minotaur; your own fall; the Sphinx (answer aloud); the apple; Aulis; Troy; the horse; the Cyclops, the Sirens; the twelve axe heads. The war and earlier memories come back (Artemis remembers who stood with her when the fleet is becalmed; Atlas remembers who spoke for him; the goddess who got the apple stands with you at Troy). Where you can go further than any old telling, the thread says "a story the Greeks never told".
 - [ ] **Voices and free talk need the keys:** on the live site the characters answer in their own words and voices; without keys (a preview, or offline) the lines still work and what you say is matched to the lines by its words.
 - [ ] **Since 26 December** the war has music of its own and the monsters are sculpted (see below).
 
@@ -274,12 +274,20 @@ Live since 26 December. Tested with everything it would send caught on this Mac 
 
 ## The doors (26 December)
 
-The title screen has a door to the new world and one back. Inside the new world, `/doors` (or "all the doors" in the menu) lists everything it holds. Tested without sound in a hidden browser, desktop and phone size.
+The title screen has a door to the new world and one back. Inside the new world, `/doors` (or "all the doors" in the menu) lists everything it holds. It opens from anywhere now, also from a faith's world or open space. Tested without sound in a hidden browser, desktop and phone size.
 
 - [ ] **Every boss in the book used to win itself.** A slip in the code ended each fight on its first frame, so if you played a chapter before 26 December you never saw its monster fight. They now stand until they are beaten.
 - [ ] **Any chapter, any order:** THE BOOK OF THE HEROES lists all of them; none has to be earned first.
 - [ ] **The night can be left and gone back to:** the doors keep it at the hour you left it.
 - [ ] **The new world keeps your things now:** a save of its own, begun as a copy of the first world's. The first world's save is never touched from there.
+
+## Brought over from the first world (26 December)
+
+You asked for all three. Each has a row in `/doors`.
+
+- [ ] **The flight with your father:** for somebody whose first world this is, it comes before anything else: the tower, the jump, the climb, the wax; the sea takes him, and what he wakes to is the night the Titans rose. You have a journey already, so for you it is a door; at the end of it you come up out of the sea off Ikaria, burning. (**This join is my guess at your story.** Say if the war should come from somewhere else.) `&flight=off` leaves it out for a new player.
+- [ ] **The Underworld:** the sea is a way down again. Fold and dive into deep water, or fall into it head first; or take the door, which drops you in off Tainaron, where the Greeks put the way to the dead. Charon, the Styx, Hades' house, the dead and the vultures are the ones you know. It is shut while the war, a chapter, a fight or the waves of the dead are on. Under Greece his house stands somewhere new, a long flight from where you first come in.
+- [ ] **Islands in the sky, with their falls:** fifty-nine, in twenty-three clusters over the long crossings, clear of the towns, the war and the book. The greatest is **Aeolia**, the floating island of Aeolus who keeps the winds: a bronze wall round it, mills, his hall with the bag of winds in it, and four rivers of wind going out to Naxos, Ikaria, Kydonia and Knossos. Each cluster has one perch with a wind's name, where your fire fills fast. The nearest hangs a kilometre and a half west of Knossos.
 
 ## The monsters (26 December)
 
@@ -290,6 +298,16 @@ Nineteen monsters, each sculpted, with bones and skin, in place of the game's ow
 - [ ] **Worth trying first:** Typhon (four parts, one of them on foot in a cave among his stolen sinews; he throws mountains and you turn them back), Cerberus (one head listens, one eats, one only guards), Medusa (look away), the Hydra (cut, then burn), the Sphinx (fly to the answer), the Minotaur (put a pillar between you).
 - [ ] **Kronos at dawn** is one of these fights now, in the war itself. With the forge lost there are five bolts to bring instead of three; every front you held makes it gentler.
 - [ ] **Say which are too easy, too hard, too long, or hard to read.** Not tried: a real phone, Safari.
+
+## The longer book (26 December)
+
+The 39 short chapters are 57 longer ones: every chapter has one to five things to do that are its own, at least one choice, and eighteen of them end in one of the sculpted monsters. A program has finished every chapter and beaten every monster inside its chapter. **No person has played it**; how long a chapter takes (about two to seven minutes) and how hard it is are guesses.
+
+- [ ] **New chapters:** the jar, Echo, the hounds of Actaeon, Orion, two old people and a goose, the lamp of Psyche, the girl on the rock, the Hydra, bronze birds, the last door, Pegasus, the harpies, wings, Aeneas, Circe, the strait, Calypso and more.
+- [ ] **Things to do:** carry something without waking anybody, sing by the beat, sort, build, sow, lead people out, race, hide, hold on, steer a ship, look away, answer a riddle.
+- [ ] **Lose and you try again at once,** a little easier each time. Leave in the middle and the memory board takes you back to the same step.
+- [ ] **Some seventy-five more people to talk to** in their own words, by voice or typing (each borrows one of the game's voices; every spoken line uses ElevenLabs credits).
+- [ ] **Weak:** crowds are the game's own dead dressed as whoever they should be; the fires of Troy look like orange slabs.
 
 ## The music of the new world (26 December)
 
@@ -303,10 +321,13 @@ A score of its own: 43 pieces built on the climbing figure of the Icarus song, 1
 
 Out in space from the new world, the nearest worlds that can be lived on each have a people and a faith: its house of worship (church, mosque, mandir, stupa, synagogue, gurdwara, Taoist temple, Shinto shrine, Jain temple, fire temple), its people round it, and one line from its own texts as you arrive. Beside them the old pantheons: the Norse hall and its ash, a pyramid, the Aztec great temple, a ziggurat. Tested by landing on each in a hidden browser and looking at pictures.
 
-- [ ] **Open to everyone since 26 December** (you said to push what was hidden live). Rules kept: no figure of God anywhere, no figure of a prophet, no voice speaking for any God. Look at each and say which to keep, change or drop; `&faiths=off` shuts the ten living ones.
+- [ ] **Open to everyone since 26 December** (you said to push what was hidden live). Rules kept: no figure of God anywhere, no figure of a prophet, no voice speaking for any God, nobody shown at prayer up close. `&faiths=off` shuts the ten living ones.
 - [ ] **To reach one quickly:** in the new world say `/doors`, then THE WORLDS OF THE FAITHS.
-- [ ] **The old pantheons** are there for anyone who reaches space from the new world.
-- [ ] **Not done:** the people stand still and do not talk; each world has one house, built ahead of where you land; nothing to do there yet but find it.
+- [ ] **They are alive now.** Each of the fourteen is a village with sixteen to twenty-eight people who keep a day: up at dawn, at work, at table, home by dark, and one festival of their own (Easter night in Maramures, the sunset meal of Ramadan on the edge of the Sahara, lamps on the steps of the Ganges, the night of lamps in Ladakh, Sukkot and the quiet of the Sabbath in a wooden town, Vaisakhi and the free kitchen in the Punjab, the fish lantern, a shrine festival under thatched roofs, the bird hospital, the winter fire in Yazd, and the four old ones).
+- [ ] **Talk to anybody:** walk up, tap an answer, or say or type your own. These are written lines, not the AI: nobody makes anything up about a living faith.
+- [ ] **One thing to do in each,** asked by somebody who lives there: bring in the hay before the rain, carry six dishes to the square, serve in the kitchen, put a roof on in a day, lead a fish that cannot see. One to four minutes.
+- [ ] **For you to judge, or better, somebody of each faith:** the line shown as you arrive is sacred text in several of them (the opening of the Quran, the Shema, the Mool Mantar, John 1:1); you serve at a Ramadan meal and in a Sikh kitchen with your head covered; you carry the lamps for Dev Deepawali; the talk in the Jewish town is full of small jokes. None of it has been read by anyone of that faith yet.
+- [ ] **Weak:** the Jain procession cannot be seen from high up; five of the tasks are short (the Christian, Muslim, Shinto, Egyptian and Mesopotamian ones); the Aztec children chase you into the canal.
 
 ## Devices (never tested on real hardware, so worth a look)
 - [ ] **Phone:** touch and tilt, the one ICARUS menu button, two fingers to blow wind.

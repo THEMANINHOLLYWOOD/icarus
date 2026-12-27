@@ -2883,7 +2883,7 @@ let streamSig = '', streamIdle = false, streamN = -1, streamRush = 0, VIEW_X = 0
 //    going faster than the tiles come) is built again when it does, nearest first, the new one up before the old one goes.
 const grwCoarse = new Set(), grwQ = [], grwV = { x: 0, z: 0, t: 0, vx: 0, vz: 0 };
 const grwFine = (cx, cz) => GRW.fine(cx * CHUNK - STEP, cz * CHUNK - STEP, (cx + 1) * CHUNK + STEP, (cz + 1) * CHUNK + STEP);
-function grwBuilt(cx, cz) { const k = cx + ',' + cz; if (cz * CHUNK >= GRW_Z || grwFine(cx, cz)) grwCoarse.delete(k); else grwCoarse.add(k); }
+function grwBuilt(cx, cz) { const k = cx + ',' + cz; if (realm === 'under' || cz * CHUNK >= GRW_Z || grwFine(cx, cz)) grwCoarse.delete(k); else grwCoarse.add(k); }
 function grwLanded(L, x0, z0, x1, z1) {
   if (L === 2) FAR.L[0].cx = 1e12;   // (the near hills are laid again from it)
   if (L !== 0) return;
@@ -2894,7 +2894,7 @@ function grwLanded(L, x0, z0, x1, z1) {
   if (n) grwQ.sort((a, b) => d2(a) - d2(b));
 }
 function grwStream() {
-  const p = player.pos; if (p.z >= GRW_Z) return;
+  const p = player.pos; if (p.z >= GRW_Z) return; if (realm === 'under' && grwQ.length) { grwQ.length = 0; grwCoarse.clear(); }
   const V = grwV, now = performance.now(), dt = (now - V.t) / 1000;
   if (dt > 0.25) { if (dt < 2) { V.vx = (p.x - V.x) / dt; V.vz = (p.z - V.z) / dt; } else V.vx = V.vz = 0; V.x = p.x; V.z = p.z; V.t = now; GRW.want(p.x, p.z, V.vx, V.vz, (VIEW_R + VIEW_X + 3) * CHUNK); }
   while (grwQ.length) { const k = grwQ.shift(), old = chunks.get(k); if (!old || !grwCoarse.has(k)) continue;
@@ -2910,10 +2910,10 @@ function grwScar(x, z) { let k = 0; for (const s of GRW.scars) { const dx = x - 
 // among his marks (N), nearest to Knossos first, so a light and a wind can be stood up to any of them
 const GRWL = { els: [], t: 0, near: [], told: new Set(), marks: null };
 const grwName = id => id.toUpperCase().replace(/_/g, ' ');
-function grwMarks() { const A = GRW.start; return GRWL.marks || (GRWL.marks = Object.entries(GRW.sites).filter(([, S]) => S !== A).sort((a, b) => Math.hypot(a[1].x - A.x, a[1].z - A.z) - Math.hypot(b[1].x - A.x, b[1].z - A.z)).map(([id, S]) => ({ x: S.x, y: S.y + 2, z: S.z, n: grwName(id).slice(0, 14), r: 0 }))); }
+function grwMarks() { const A = GRW.start; return GRWL.marks || (GRWL.marks = Object.entries(GRW.sites).filter(([, S]) => S !== A).sort((a, b) => Math.hypot(a[1].x - A.x, a[1].z - A.z) - Math.hypot(b[1].x - A.x, b[1].z - A.z)).map(([id, S]) => ({ x: S.x, y: S.y + 2, z: S.z, n: grwName(id).slice(0, 14), r: 0 })).concat([{ x: GR_ISLES[0][0], y: GR_ISLES[0][2] + 2, z: GR_ISLES[0][1], n: 'AEOLIA', r: 0 }])); }
 function grwLabels(dt) {
-  knoNames(); grPlaceNames(dt); grwChapter();
-  const L = GRWL, p = player.pos, play = state === 'play' && !cinema.on && p.z < GRW_Z && !(WAR.on && WAR.phase !== 'fight') && !SG.film;
+  const up = realm !== 'under'; if (up) { knoNames(); grPlaceNames(dt); grwChapter(); grIsleTick(dt); }
+  const L = GRWL, p = player.pos, play = up && state === 'play' && !cinema.on && p.z < GRW_Z && !(WAR.on && WAR.phase !== 'fight') && !SG.film;
   if (!L.els.length) for (let i = 0; i < 5; i++) { const el = document.createElement('div'); el.className = 'mk wp'; el.innerHTML = '<b>△</b><span></span>'; el.style.display = 'none'; el.style.color = '#f0dca0'; $('markers').appendChild(el); L.els.push(el); }
   if ((L.t -= dt) < 0) { L.t = 0.5;
     L.near = Object.entries(GRW.sites).map(([id, S]) => ({ id, S, d: Math.hypot(S.x - p.x, S.z - p.z) })).filter(o => o.d < 26000).sort((a, b) => a.d - b.d).slice(0, 5);
@@ -2923,9 +2923,16 @@ function grwLabels(dt) {
 // (where he was when he left it, if that was on her ground)
 function grwKept() { try { const q = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')?.pos; return Array.isArray(q) && q[2] < GRW_Z - 500 && Math.abs(q[0]) < 60000 && GRW.h(q[0], q[2]) > WATER + 1 ? q : null; } catch { return null; } }
 // he wakes in the new world at Knossos, whatever his story at home (which is read here and never written: see saveGame)
-function grwBoot() { const S = GRW.start; GRW.onTile = grwLanded; resumed = true; realm = 'over'; story.cv = CRETE_V; if (story.phase !== 'free') story.phase = 'free'; if (GRW.titans.length) story.titans = 'stone'; const at = grwKept(); if (at) grwPut(at[0], at[2]); else grwPut(S.x, S.z); }   // (the morning after: the Titans already stone, where the map says)
+// The way under: the sea of the new world is as deep as the old one's. What lies below it is one country, the same under both,
+// so nothing of it is kept from the first world but what he has done there: his house and river are found again near where he
+// comes in. Shut while something is going on above (the night, a chapter, a fight, the waves of the dead), and every road that
+// sets him down somewhere brings him up first.
+const grwBusy = () => !!GRW && (SG.on || SG.film || SG.busy || GM.fight || ZOM.on || WAR.on);
+const grwTold = () => !!GRW && !!(SG.on && SG.m || SG.film || SG.busy || GM.fight);   // (in the middle of a part of the story: nobody else begins a conversation, which would take the keys from him while it goes on)
+function grwSurface(x, z) { if (!GRW || realm !== 'under') return; const p = player; p.sub = null; p.dive = null; p.ferry = null; SEA.trans = false; questEvent.wasUnder = false; setRealm('over', x, z); }
+function grwBoot() { const S = GRW.start; GRW.onTile = grwLanded; GRW.fresh = !resumed && !/[?&]flight=off\b/.test(location.search); resumed = true; realm = 'over'; if (GRW.fresh) $('worldBtn').innerHTML = 'THE FIRST WORLD<small>olympus, as it was before the war</small>'; for (const k of ['hades', 'arrive', 'gate']) if (UNDER[k] && !(UNDER[k].z < GRW_Z)) UNDER[k] = null; story.cv = GRW.fresh ? 0 : CRETE_V; if (story.phase !== 'free') story.phase = 'free'; if (GRW.titans.length) story.titans = 'stone'; const at = grwKept(); if (at) grwPut(at[0], at[2]); else grwPut(S.x, S.z); }   // (the morning after: the Titans already stone, where the map says)
 // (and to a named place of hers, once its ground has come: the tests, and later the ways between places)
-async function grwGo(id, form) { const S = typeof id === 'string' ? GRW.site(id) : id; if (!S) return false; await GRW.ready(S.x, S.z, (VIEW_R + VIEW_X + 3) * CHUNK);
+async function grwGo(id, form) { const S = typeof id === 'string' ? GRW.site(id) : id; if (!S) return false; await GRW.ready(S.x, S.z, (VIEW_R + VIEW_X + 3) * CHUNK); grwSurface(S.x, S.z);
   if (form === 'human' && player.form !== 'human') { player.form = 'human'; player.wings = false; } grwPut(S.x, S.z); streamChunks(Math.floor(S.x / CHUNK), Math.floor(S.z / CHUNK), 40); return true; }
 function streamChunks(cx0, cz0, budget) {
   if (GRW) grwStream();
@@ -7815,7 +7822,7 @@ function divePose(k) {
 // of the country underneath.
 function startPlunge() {
   const p = player, x = p.pos.x, z = p.pos.z, v = Math.hypot(p.vel.x, p.vel.y, p.vel.z), bed = height(x, z), room = WATER - bed;
-  const through = realm === 'over' && !GRW && -p.vel.y >= 80 && room > 16;   // (78 is all a head-down fall gives; past that he was driving)
+  const through = realm === 'over' && !grwBusy() && -p.vel.y >= 80 && room > 16;   // (78 is all a head-down fall gives; past that he was driving)
   p.pos.y = WATER - 0.6; p.tumble = false; p.grounded = false; p.swim = false; p.fallTop = p.pos.y; p.fallCause = ''; p.diveK = 0; p.land = null;
   p.dive = { t: 0, bed, deep: Math.min(30, Math.max(6, room - 3)), told: true, plunge: true, through, v0: v, mom: new THREE.Vector3(p.vel.x, p.vel.y, p.vel.z) };
   p.vel.set(0, 0, 0); SEA.trans = true;
@@ -10564,7 +10571,7 @@ function miniDraw(dt) {
     uilPut(cc - 1, cr, 32, 0, 0); uilPut(cc + 1, cr, 32, 0, 0); uilPut(cc, cr, ch0, 2, 255 * ease | 0); }   // (a little room either side, so he is never lost in the hills)
   // under it: how fast and how high · where · which world, how many up, and the controls
   const kmh = Math.round((p.form === 'phoenix' ? p.speed : p.vel.length()) * 3.6), hi = Math.max(0, Math.round(P.y - Math.max(groundAt(P.x, P.z, P.y), WATER)));
-  const place = PL.on ? CZ_SAY[PL.kind] : uiAsc(AREA.names.get(AREA.cur)?.name || '').toUpperCase().slice(0, Math.max(10, w + 6)), cnt = `${n + 1} ONLINE`, world = PL.on ? PL.name : realm === 'under' ? 'UNDERWORLD' : GRW ? 'GREECE' : 'OLYMPUS';
+  const place = PL.on ? GRW && fwName() || CZ_SAY[PL.kind] : uiAsc(AREA.names.get(AREA.cur)?.name || '').toUpperCase().slice(0, Math.max(10, w + 6)), cnt = `${n + 1} ONLINE`, world = PL.on ? PL.name : realm === 'under' ? 'UNDERWORLD' : GRW ? 'GREECE' : 'OLYMPUS';
   const rows = [`${kmh} KM/H  ${hi} M UP`]; if (place) rows.push(place);
   let r = cr - rr - 1, c1 = cc + rc;
   for (const t of rows) { uilClear(0, r, t.length + 1, r); uilPlate(0, r, t.length + 1, r, 150 * ease | 0); uilText(1, r, t, 0, (rows.indexOf(t) ? 165 : 200) * ease | 0); c1 = Math.max(c1, t.length + 1); r--; }
@@ -13496,6 +13503,7 @@ function sendChat(raw) {
   if (text[0] !== '/' && mdHeard(text)) return;   // (a fight opening: what he writes is for Ares — see mdHeard)
   if (text[0] !== '/' && dpOn()) { const R = dirParse(text.toLowerCase()); if (R && (R.rich || R.any || R.adj.length && (DIR.s || DIR.next))) { chatLine('', `→ CAMERA · ${text.toUpperCase()}`, 'sys'); dpHear(text, true); return; } }   // (with the camera his, a shot written down is for the camera)
   if (text[0] !== '/' && (SG.on || SG.board) && (SG.board && sgBoardHeard(text) || SG.pick && sgHear(text))) { chatLine(heroName, text, 'me'); return; }   // (the saga: where next, or his answer)
+  if (text[0] !== '/' && PL.on && gmDo('faiths', 'talk', text)) { chatLine(heroName, text, 'me'); return; }   // (on a faith's world, with someone who lives there: nobody else reads it)
   if (text[0] !== '/' && (GFLY.on || CZG.on || AEON.talk) && state === 'play') { statsWords(text, true); chatLine(heroName, text); airHear(text); return; }   // (with a god beside him, what he writes is for the god: nobody else reads it)
   statsWords(text, true);
   { const cm = text.match(/^\/(?:conjure|summon|make|call)\s+(.+)$/i); if (cm) { chatLine('', `→ ${cm[1].toUpperCase()}`, 'sys'); conjAsk(cm[1]); return; } if (/^\/dismiss\b/i.test(text)) { conjOrder('leave'); return; } if (/^\/gift\b/i.test(text)) { conjGift(); return; } if (/^\/war\b/i.test(text)) { if (!warStart()) toast(GRW?.mount ? 'NOT NOW' : 'THE WAR IS SEEN IN THE NEW WORLD, ONCE IT HAS ITS OLYMPUS'); return; } if (/^\/(zombies|waves|dead)\b/i.test(text)) { if (/\b(stop|end|off)\b/i.test(text)) { if (ZOM.on && ZOM.host) { zomSay(2); zomEnd(false); } } else zomStart(); return; } }   // (/conjure a dragon · /dismiss)
@@ -14051,7 +14059,7 @@ function updatePhoenix(dt) {
   //  until he is back to it. With the fire on he wants the speed: it is spent going on, not up)
   const short = push - flyDrag(u) - FLY.turn, trim = PV || brk > 0.2 ? 0 : Math.asin(clamp(Math.min(0, short) + (u > 1 ? (boost ? 0 : 1) : short < 0 ? 1 : 0) * Vc / (gN * FLY.trimT) * (u - 1), -0.3, 0.22));
   FLY.stallK = lerp(FLY.stallK, diving || FLIP.over || brk > 0.2 || HY.on ? 0 : smoothstep(1.3, 1, u / FLY.stall), damp(6, dt));
-  hyperTick(dt, state === 'play' && (boosting() || PV && PILOT.thr > 0.86), ax, pin, state === 'play' && !MATCH.phase && !GM.fight && !GODM.spent && p.flame > 0.05 && !p.riding && brk < 0.2 && realm === 'over');   // (see HY: once in it, he can loop, roll and turn as he likes)
+  hyperTick(dt, state === 'play' && (boosting() || PV && PILOT.thr > 0.86), ax, pin, state === 'play' && !MATCH.phase && !GM.fight && !(SG.on && SG.st?.I?.steer) && !GODM.spent && p.flame > 0.05 && !p.riding && brk < 0.2 && realm === 'over');   // (see HY: once in it, he can loop, roll and turn as he likes)
   const pivot = FLIP.over ? 0 : FLIP.hangT > 0 ? 1 : smoothstep(0.75, 1.25, elev) * smoothstep(55, 28, p.speed);   // straight up and slowing: a turn swings him round where he hangs (the stall turn)
   p.yaw += p.turn * (diving ? 0.85 : 1.25) * (1 + 2.6 * pivot) * (1 + 0.6 * brk) * dt;
   // S folds the wings and drops him out of the sky; W climbs, and climbing takes wingbeats
@@ -14145,7 +14153,7 @@ function updatePhoenix(dt) {
   // over deep water a committed dive is allowed to go in: that is the way down. From below, the sea overhead is the way back.
   // (judged where his line of flight meets the surface, not where the pull-up looks: a lake is smaller than a fast dive's lookahead)
   const toWater = dir3.y < -0.3 ? (p.pos.y - WATER) / -dir3.y : 1e9;
-  const plunge = realm === 'over' && !GRW && !PL.on && diving && toWater < 1200 && story.phase !== 'summit' && story.phase !== 'leap'
+  const plunge = realm === 'over' && !grwBusy() && !PL.on && diving && toWater < 1200 && story.phase !== 'summit' && story.phase !== 'leap'
     && groundAt(p.pos.x + dir3.x * toWater, p.pos.z + dir3.z * toWater, WATER) < WATER - 4;
   let ahead = Math.max(gAhead, WATER);
   if (HY.on && !PL.on) { const ax2 = p.pos.x + dir3.x * look * 0.5, az2 = p.pos.z + dir3.z * look * 0.5; treesNear(ax2, az2, 16 * birdK(), (g, ck, i, t) => { if (!t.fell && t.top > ahead) ahead = t.top; }); }   // (skimming in hyper: over the treetops, never through the trunks)
@@ -14187,8 +14195,8 @@ function updatePhoenix(dt) {
   if (realm === 'under') { const rf = underRoof(p.pos.x, p.pos.z); if (rf < UNDER.ceil - 2 && p.pos.y > rf - 7) {   // (rock overhead, not water: it does not give)
       p.pos.y = rf - 7; p.vy = Math.min(p.vy, -3); if (FLIP.over) flipLevel(); if (p.pitch > 0) p.pitch *= 0.55; if (time - (p.roofT || -9) > 0.5) { p.roofT = time; p.stagger = Math.max(p.stagger || 0, 0.3); p.speed *= 0.9; camShake = Math.max(camShake, 0.3); audio.sfx.land?.(0.4); for (let i = 0; i < 26; i++) emit(p.pos.x + rnd(2), rf - 1, p.pos.z + rnd(2), rnd(9), -2 - Math.random() * 8, rnd(9), 0.5 + Math.random() * 0.5, pick(i % 3 ? EMBER : ASH)); } } }
   if (realm === 'under' && p.pos.y > UNDER.ceil - 10) {
-    if (dir3.y > 0.12 && state === 'play') { enterSea(1); return; }
-    p.pos.y = UNDER.ceil - 10; p.vy = Math.min(p.vy, 0);
+    if (dir3.y > 0.12 && state === 'play' && !(p.thruT > time)) { enterSea(1); return; }   // (thruT: only just let down here by the door, and still fast: his own glide does not carry him straight back up)
+    p.pos.y = UNDER.ceil - 10; p.vy = Math.min(p.vy, 0); if (p.thruT > time) p.pitch = Math.min(p.pitch, -0.05);
   }
   // water gives: he skips along it. The ground does not.
   const wet = gHere < WATER, floor = wet ? waterFloor() : gHere + 2.4 * (0.5 + 0.5 * birdK());
@@ -14423,7 +14431,7 @@ function updateDeath(dt) {
       death.thud = false;
       // back to the top: high above the summit, already falling (below the water there is no mountain: he drops in where he first came through)
       if (PL.on) { plOff('death'); toast('BACK FROM ' + PL.name + ' · MOUNT OLYMPUS'); }   // (out on a world in space: he wakes over Olympus like anyone)
-      if (realm === 'under') { questEvent.wasUnder = false; setRealm('over', START.x, START.z); toast('THE DEAD GIVE YOU BACK · MOUNT OLYMPUS'); }   // (the dead do not keep him: he wakes falling onto Olympus)
+      if (realm === 'under') { questEvent.wasUnder = false; setRealm('over', START.x, START.z); toast('THE DEAD GIVE YOU BACK · ' + (GRW ? 'KNOSSOS' : 'MOUNT OLYMPUS')); }   // (the dead do not keep him: he wakes falling onto Olympus)
       if (GRW) wake.set(GRW.start.x, Math.max(GRW.h(GRW.start.x, GRW.start.z), WATER), GRW.start.z); else wake.copy(START);   // (in the new world the fall comes round to Knossos)
       udClear(); UD.grace = time + 10;
       { const soft = death.soft, ox = p.pos.x, oy = p.pos.y, oz = p.pos.z;
@@ -16159,6 +16167,7 @@ function touchAnimal({ sp, a }) {
   startTalk(g);
 }
 function nearGod() {
+  if (grwTold()) return null;
   let best = null, bd = Infinity;
   for (const g of realm === 'under' ? [hades, ...others] : [...gods, ...others]) {
     if (!g.active || g.coolUntil > time || g.id === 'charon' && ferryOut()) continue;
@@ -16248,11 +16257,11 @@ function updateGods(dt) {
     if (!g.active) continue;
     if (g.bolt) {   // Zeus at home is not in a body: he is the bolt standing over his throne
       g.group.visible = false; g.gy = groundAt(g.x, g.z); g.eye = 5.5; g.wantForm = g.formIdx;
-      if (!story.met.has(g.id) && !g.greeted && Math.hypot(P.x - g.x, P.z - g.z) < 7.5 && state === 'play' && player.form === 'human' && player.grounded && !player.stumbleT && Math.abs(P.y - g.gy) < 3) { g.greeted = true; startTalk(g); }
+      if (!story.met.has(g.id) && !g.greeted && !grwBusy() && Math.hypot(P.x - g.x, P.z - g.z) < 7.5 && state === 'play' && player.form === 'human' && player.grounded && !player.stumbleT && Math.abs(P.y - g.gy) < 3) { g.greeted = true; startTalk(g); }
       continue;
     }
     const dx = P.x - g.x, dz = P.z - g.z, d = Math.hypot(dx, dz);
-    const talking = state === 'talk' && talk.god === g, unmet = !story.met.has(g.id), form = formOf(g);
+    const talking = state === 'talk' && talk.god === g, unmet = !story.met.has(g.id) && !grwBusy(), form = formOf(g);
     const level = (x, z) => g.onTop ? groundAt(x, z) : terrainAt(x, z);
     if (g.morph) updateMorph(g, dt);
     else if (g.wantForm > g.formIdx) startMorph(g);
@@ -16640,8 +16649,55 @@ function knoItems() {
   return items;
 }
 // what of Knossos stands in this square of country
-// what of the new world stands in this square of country: Knossos, and the other places (see the next section)
-function grwFeatures(cx, cz, rng, acc, group) { if (knoChunk(cx, cz) + grPlaces(cx, cz)) townMesh(group); }
+// ── the islands in the sky, over the new world too (Andres, 26 December 2026: brought from the first one). There they fall where
+//    the dice put them; here each has its place, worked out once on the game's own ground and written down: over the crossings
+//    where there is nothing else for a long way, clear of every town, every front of the war and every step of the book. The
+//    greatest is Aeolia, the floating island of Aeolus who keeps the winds (Odyssey, ten): a wall of bronze all round it, mills,
+//    and rivers of wind that go out from it. Each cluster has a perch, named for a wind, or for one of his house.
+//    x, z, how high its top is, how wide, how many falls, its name.
+const GR_ISLES = [
+  [2020, -122495, 426, 96, 4, "AEOLIA · THE ISLAND OF THE WINDS"], [1617, -122936, 589, 66, 1], [1867, -123596, 497, 49, 2], [1753, -118346, 367, 35, 1, "THE ISLE OF THE AURAI · THE BREEZES"],
+  [4440, -127526, 427, 40, 2, "THE ISLE OF BOREAS · THE NORTH WIND"], [3647, -127963, 385, 31, 1], [4776, -127981, 397, 26, 1], [6494, -129299, 398, 60, 2, "THE ISLE OF KAIKIAS · THE NORTH-EASTER"],
+  [6963, -130228, 439, 32, 1], [2593, -132565, 662, 58, 2, "THE ISLE OF NEPHELE · THE CLOUD"], [3265, -132018, 574, 46, 2], [3677, -132012, 370, 26, 2],
+  [6950, -136869, 571, 48, 2, "THE ISLE OF ALCYONE · THE KINGFISHER"], [6919, -137211, 689, 38, 2], [7291, -137742, 681, 25, 1], [2071, -139017, 465, 61, 2, "THE ISLE OF CANACE"],
+  [916, -139213, 302, 56, 1], [1321, -139272, 248, 25, 1], [-959, -136679, 496, 66, 1, "THE ISLE OF ARNE"], [-679, -135918, 442, 39, 2],
+  [-6561, -150144, 889, 64, 1, "THE ISLE OF IRIS · THE RAINBOW"], [-5309, -149835, 1044, 54, 2], [-5574, -149499, 674, 45, 2], [-8, -145458, 1012, 64, 2, "THE ISLE OF ZEPHYRUS · THE WEST WIND"],
+  [-672, -145611, 978, 50, 1], [-1017, -146215, 572, 40, 2], [4245, -147612, 481, 66, 2, "THE ISLE OF AELLO · THE STORM"], [4666, -147166, 543, 60, 1],
+  [4834, -146442, 540, 50, 2], [7530, -150712, 410, 52, 2, "THE ISLE OF OCYPETE · SWIFT WING"], [8133, -150151, 277, 26, 1], [13326, -143247, 553, 50, 1, "THE ISLE OF ANDROCLES"],
+  [13567, -143308, 430, 47, 2], [13875, -142432, 542, 31, 2], [16852, -135710, 464, 64, 2, "THE ISLE OF EURUS · THE EAST WIND"], [16738, -136541, 575, 60, 2],
+  [16933, -134918, 406, 60, 1], [14158, -131344, 478, 48, 2, "THE ISLE OF APELIOTES · THE SOUTH-EASTER"], [14584, -130625, 347, 37, 2], [-20530, -141256, 401, 50, 1, "THE ISLE OF ASTYOCHUS"],
+  [-20809, -140147, 472, 37, 2], [-21392, -141246, 490, 34, 1], [-20412, -146167, 551, 56, 2, "THE ISLE OF XUTHUS"], [-20987, -145106, 243, 24, 1],
+  [-15054, -142680, 381, 63, 2, "THE ISLE OF MELANIPPE"], [-15241, -143533, 665, 57, 1], [-11682, -126817, 561, 67, 2, "THE ISLE OF SKIRON · THE NORTH-WESTER"], [-11944, -125887, 418, 60, 1],
+  [-11574, -127082, 330, 51, 2], [-8828, -132835, 505, 61, 1, "THE ISLE OF CELAENO · THE DARK"], [-8596, -133017, 359, 58, 1], [-9567, -132448, 452, 42, 2],
+  [-1999, -120305, 509, 52, 2, "THE ISLE OF JOCASTUS"], [-1800, -121068, 514, 46, 2], [3590, -109952, 315, 40, 2, "THE ISLE OF NOTUS · THE SOUTH WIND"], [3826, -110297, 373, 39, 2],
+  [3461, -110857, 420, 26, 1], [11580, -111683, 316, 62, 2, "THE ISLE OF LIPS · THE SOUTH-WESTER"], [10974, -112442, 480, 42, 2]];
+const grIsleAt = new Map(); for (const I of GRW ? GR_ISLES : []) { const k = Math.floor(I[0] / CHUNK) + ',' + Math.floor(I[1] / CHUNK); if (!grIsleAt.has(k)) grIsleAt.set(k, []); grIsleAt.get(k).push(I); }
+function grIsles(cx, cz, acc, group) {
+  const L = grIsleAt.get(cx + ',' + cz); if (!L) return 0;
+  for (const I of L) buildIsland(acc, group, mulberry32((I[0] * 73856093 ^ I[1] * 19349663) >>> 0), I[0], I[1], { top: I[2], r: I[3], falls: I[4], name: I[5], ...(I === GR_ISLES[0] ? { village: true, aeolus: true } : null) });
+  return L.length;
+}
+// the house of Aeolus, on the square: a hall open to every side, for him who lets the winds in and out; his bronze wall round the lip of the island
+function aeolusHall(acc, x, y, z, ix, iz, r) {
+  const B0 = cyBuilder(HOUSES || acc, x, y, z, 0), { B, O } = B0, BRONZE = [0.78, 0.5, 0.2], STONE_ = [0.93, 0.89, 0.8];
+  B(17, 0.8, 17, 0, 0.1, 0, STONE_); B(14.6, 0.8, 14.6, 0, 0.8, 0, STONE_);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, cx = Math.cos(a) * 5.9, cz = Math.sin(a) * 5.9; B(0.9, 6.4, 0.9, cx, 4.4, cz, STONE_, 0, 0); B(1.4, 0.5, 1.4, cx, 7.8, cz, BRONZE); townSolid(x + cx, z + cz, 0.7, y, y + 8, 'a column'); }   // (twelve: six sons and six daughters, as Homer counts them)
+  B(14.4, 0.9, 14.4, 0, 8.5, 0, STONE_); O(6.2, 2.6, 6.2, 0, 9, 0, BRONZE); B(0.3, 4.4, 0.3, 0, 13, 0, BRONZE); B(3.4, 0.25, 0.25, 1.4, 15, 0, BRONZE); B(1.1, 1.1, 0.2, 3, 15, 0, BRONZE);   // (and the vane)
+  B(2.2, 1.6, 2.2, 0, 2, 0, STONE_); O(1.5, 1.7, 1.5, 0, 3.7, 0, [0.62, 0.42, 0.24]); B(0.5, 0.5, 0.5, 0, 5.3, 0, [0.9, 0.9, 0.95]);   // (the bag, on its block, tied with a silver cord)
+  for (let i = 0; i < 40; i++) { if (i % 10 === 5) continue; const a = (i + 0.5) / 40 * 6.283, R = r * 0.955, wx = ix + Math.cos(a) * R, wz = iz + Math.sin(a) * R; box(HOUSES || acc, 6.283 * R / 40 * 0.98, 3.4, 0.8, wx, y + 1.5, wz, i % 2 ? BRONZE : [0.7, 0.44, 0.17], 0, Math.PI / 2 - a, 0); townSolid(wx, wz, 3.2, y - 1, y + 3.2, 'the wall of bronze'); }   // (four gates in it, to walk out to the edge)
+}
+// on his island: fire enough, and the winds. Four rivers of wind leave it, for the crossings: anyone can ride them
+const GRI = { t: 0, told: false };
+function grIsleTick(dt) {
+  if ((GRI.t -= dt) > 0) return; GRI.t = 0.7; const p = player, A = GR_ISLES[0], d = Math.hypot(p.pos.x - A[0], p.pos.z - A[1]);
+  if (d < 7000 && !SG.on && !GUST.list.some(g => g.id === 'aeolus0')) [['naxos', 900], ['ikaria', 900], ['kydonia', 700], ['knossos', 520]].forEach(([id, stop], i) => {
+    const S = GRW.site(id); if (!S) return; const L = Math.hypot(S.x - A[0], S.z - A[1]), ux = (S.x - A[0]) / L, uz = (S.z - A[1]) / L, pts = [], n = Math.min(58, Math.round((L - stop - 130) / 150)), y1 = Math.max(GRW.h(S.x, S.z), WATER) + 190;
+    for (let k = 0; k <= n; k++) { const u = k / n, q = 130 + (L - stop - 130) * u, w = Math.sin(u * 5.2) * 110 * Math.sin(u * 3.1416); const x = A[0] + ux * q - uz * w, z = A[1] + uz * q + ux * w; pts.push(Math.round(x), Math.round(Math.max(lerp(A[2] + 34, y1, u) + Math.sin(u * 3.1416) * 60, Math.max(GRW.h(x, z), WATER) + 120)), Math.round(z)); }
+    GUST.list.push(gustMake({ id: 'aeolus' + i, pts, by: 'Aeolus', c: 'hermes', born: Date.now(), realm: 0, mine: false, kept: true })); GUST.nearT = 0; });
+  if (d < A[3] && Math.abs(p.pos.y - A[2]) < 24 && state === 'play' && (p.grounded || p.perch) && !GRI.told) { GRI.told = true; p.flame = 1; shock(p.pos.x, p.pos.y + 1, p.pos.z, 0xbfe0ff, 40, 1, true); toast('AEOLIA · AEOLUS KEEPS THE WINDS HERE · FOUR RIVERS OF WIND LEAVE IT: NAXOS, IKARIA, KYDONIA, KNOSSOS'); }
+}
+// what of the new world stands in this square of country: Knossos, the other places (see the next section), and the islands over it
+function grwFeatures(cx, cz, rng, acc, group) { if (knoChunk(cx, cz) + grPlaces(cx, cz) + grIsles(cx, cz, acc, group)) townMesh(group); }
 function knoChunk(cx, cz) {
   if (!KNO) return 0; const x0 = cx * CHUNK, z0 = cz * CHUNK, mx = x0 + CHUNK / 2, mz = z0 + CHUNK / 2, J = KNO.juktas;
   if (!(Math.abs(mx - KNO.x) < 800 && Math.abs(mz - KNO.z) < 800) && !(J && Math.abs(mx - J.x) < 400 && Math.abs(mz - J.z) < 400)) return 0;
@@ -17180,12 +17236,13 @@ function buildIsland(acc, group, rng, x, z, o = {}) {
     _mat.compose(_p.set(x, top - 0.05, z), _q.identity(), _s.set(r * 0.3, 0.2, r * 0.3)); addGeo(acc, G.islandTop, _mat, col('#e6dfcc'));
     for (let i = 0; i < 16; i++) {
       const a = i / 16 * 6.28 + rng() * 0.25, d = r * (0.46 + rng() * 0.36);
-      if (Math.abs(Math.cos(a) * d) < 9 && Math.sin(a) * d < -r * 0.15) continue;   // (the church's ground)
+      if (Math.abs(Math.cos(a) * d) < (o.aeolus ? 16 : 9) && Math.sin(a) * d < -r * (o.aeolus ? 0.06 : 0.15)) continue;   // (the church's ground)
       if (o.forge && Math.hypot(x + Math.cos(a) * d - FORGE.x, z + Math.sin(a) * d - FORGE.z) < 31) continue;   // (the forge's)
       house(acc, rng, x + Math.cos(a) * d, top, z + Math.sin(a) * d, 0.95, 0.35);
     }
     windmill(acc, group, rng, x + r * 0.76, top, z - r * 0.32); windmill(acc, group, rng, x - r * 0.7, top, z + r * 0.5);
-    chapel(acc, rng, x, top, z - r * 0.29, 0, true);   // the church, on the plaza, its door to the square
+    if (o.aeolus) { aeolusHall(acc, x, top, z - r * 0.29, x, z, r); windmill(acc, group, rng, x + r * 0.2, top, z + r * 0.78); windmill(acc, group, rng, x - r * 0.42, top, z - r * 0.68); windmill(acc, group, rng, x + r * 0.5, top, z - r * 0.66); }
+    else chapel(acc, rng, x, top, z - r * 0.29, 0, true);   // the church, on the plaza, its door to the square
     if (o.forge) smithy(acc, group, FORGE.x, top, FORGE.z, Math.atan2(x - FORGE.x, z - FORGE.z));   // Hephaestus's forge, its door to the square too
   } else if (!o.bare) for (let i = 0, n = 1 + Math.floor(rng() * 4); i < n; i++) {
     const a = rng() * 6.28, d = rng() * r * 0.55;
@@ -17211,7 +17268,7 @@ function buildIsland(acc, group, rng, x, z, o = {}) {
     _mat.compose(_p.set(x + Math.cos(a) * d, top - 25 + rng() * 40, z + Math.sin(a) * d), _q.setFromAxisAngle(UP, rng() * 6), _s.set(s, s * 0.8, s));
     (group.userData.drift ||= []).push(driftAdd(_p.x, _p.y, _p.z, s * 1.25, jitter(COL.rock, rng)));   // (loose in the air: it can be knocked about)
   }
-  const isl = { x, z, r2: (r * 0.95) ** 2, top };
+  const isl = { x, z, r2: (r * 0.95) ** 2, top }; if (o.name) { isl.name = o.name; isl.realm = 'over'; }
   skyIslands.push(isl); group.userData.islands.push(isl);
 }
 // called by buildChunk: decides what else lives in this square of the world
@@ -18560,7 +18617,7 @@ function leaveSea() {
   const p = player, S = p.sub, x = p.pos.x, z = p.pos.z;
   p.sub = null;
   if (S.dir < 0) {
-    breach(x, UNDER.ceil - 1, z, false, true);
+    breach(x, UNDER.ceil - 1, z, false, true); if (S.auto) { p.thruT = time + 12; p.speed = Math.min(p.speed, 95); }
     if (!UNDER.seen) {
       UNDER.seen = true; UNDER.known = true;
       say(UNDER_INTRO, 'The Underworld', true); audio.sting('underworld');
@@ -18580,7 +18637,7 @@ function updateSub(dt) {
   // In the sea the bird swims. Left alone it stays where it is, level, among whatever is there, and turns easily. S takes
   // it on down and W back up toward the air, and either way it is at its full speed in a moment: what it flew in with, or
   // more. (When it is not his to steer, and until it is in the water, it goes on through as it always did.)
-  const mine = S.wet && state === 'play';
+  const mine = S.wet && state === 'play' && !S.auto;   // (auto: taken down by the door, and through)
   if (mine && down('Space')) S.out = true;   // (one beat of the wings under water: up and out, without holding anything)
   const sink = mine && ay < -0.35; if (sink) S.out = false;
   const rise = mine && !sink && (ay > 0.35 || !!S.out), go = !mine || sink || rise, surge = mine && !go && (keys.TouchBoost || boosting());
@@ -18599,7 +18656,7 @@ function updateSub(dt) {
   const under = realm === 'under', wet = under ? p.pos.y > UNDER.ceil : p.pos.y < WATER;
   if (wet && !S.wet) {
     S.wet = true;
-    if (state === 'play' && !stats.toldSea) { stats.toldSea = true; toast(TOUCH ? 'IN THE SEA · PULL BACK: ON DOWN, FAST · PUSH: UP AND OUT · LET GO: SWIM' : 'IN THE SEA · S: ON DOWN, FAST · SPACE (OR W): UP AND OUT · LET GO: SWIM'); }
+    if (state === 'play' && !stats.toldSea && !S.auto) { stats.toldSea = true; toast(TOUCH ? 'IN THE SEA · PULL BACK: ON DOWN, FAST · PUSH: UP AND OUT · LET GO: SWIM' : 'IN THE SEA · S: ON DOWN, FAST · SPACE (OR W): UP AND OUT · LET GO: SWIM'); }
     if (S.dir < 0) { breach(p.pos.x, WATER + 0.4, p.pos.z, true, false); tsunami(p.pos.x, p.pos.z, 0.9 * birdPow()); audio.sfx.descend(); flash = Math.max(flash, 0.2); }
     else { breach(p.pos.x, UNDER.ceil - 1, p.pos.z, false, true); audio.sfx.splash(false); whoosh(true); }
   }
@@ -19705,7 +19762,7 @@ function updateUnder(dt) {
     hades.group.rotation.y = hades.yaw;
     if (d < 500 && Math.random() < 0.5) emit(hades.x + rnd(2), hades.gy + Math.random() * hades.eye * 1.15, hades.z + rnd(2), rnd(0.2), 0.5 + Math.random() * 0.7, rnd(0.2), 2.4, COLD[3]);
     // he does not get up; the boy comes to him
-    if (!UNDER.done && !hades.greeted && d < 11 && state === 'play' && p.form === 'human' && p.grounded && !p.cine && !p.stumbleT && !p.rollT && Math.abs(P.y - hades.gy) < 6) { hades.greeted = true; startTalk(hades); }
+    if (!UNDER.done && !hades.greeted && !grwBusy() && d < 11 && state === 'play' && p.form === 'human' && p.grounded && !p.cine && !p.stumbleT && !p.rollT && Math.abs(P.y - hades.gy) < 6) { hades.greeted = true; startTalk(hades); }
   }
 }
 
@@ -19966,7 +20023,7 @@ function updateOthers(dt) {
     if (!o.fixed) o.gy = o.onTop ? groundAt(o.x, o.z) : terrainAt(o.x, o.z);
     o.group.position.set(o.x, o.gy, o.z); o.group.rotation.y = o.yaw;
     if ((o.auraT -= dt) < 0 && d < 400) { o.auraT = 0.14; emit(o.x + rnd(1.2), o.gy + Math.random() * o.eye, o.z + rnd(1.2), rnd(0.2), 0.5 + Math.random() * 0.6, rnd(0.2), 2, realm === 'under' ? COLD[3] : GOLD); }
-    if (!o.greeted && !o.fixed && d < 5.5 && state === 'play' && p.form === 'human' && p.grounded && !p.cine && !p.stumbleT && !p.rollT && Math.abs(P.y - o.gy) < 6) { o.greeted = true; startTalk(o); }
+    if (!o.greeted && !o.fixed && !grwBusy() && d < 5.5 && state === 'play' && p.form === 'human' && p.grounded && !p.cine && !p.stumbleT && !p.rollT && Math.abs(P.y - o.gy) < 6) { o.greeted = true; startTalk(o); }
     if (!o.fixed && !o.pinned && d > 2800) { o.active = false; o.group.visible = false; if (o.place === 'TEMPLE') o.place = ''; }
   }
 }
@@ -22594,7 +22651,8 @@ function monHit(m) {   // (mh: a blow struck on another screen; only the one tha
   M.hp -= cjN(m.n, 0, 12); if (M.hp <= 0) monFall(M);
 }
 function updateMon(dt) {
-  if (!GRW) return; const p = player, A = GRW.site('amnisos'), K = GRW.site('knossos'); if (!A || !K) return;
+  if (!GRW) return; if (realm === 'under') { const M = MON.list[0]; if (M) { if (M.T.out >= 1) MON.list.length = 0; else if (M.hp > 0) conjLeave(M.T); } if (MON.el) MON.el.style.display = 'none'; return; }   // (nothing of him down there)
+  const p = player, A = GRW.site('amnisos'), K = GRW.site('knossos'); if (!A || !K) return;
   if (SG.on && !MON.list.length) { if (MON.rocks.length) monRocks(dt); return; }   // (not on the night the Titans rose: the sea off Amnisos is theirs)
   let M = MON.list[0];
   if (M && M.T.out >= 1) { MON.list.length = 0; M = null; }
@@ -22636,7 +22694,7 @@ function zomAdd(id, kind, x, z, hp, big) { const u = udGet(kind); Object.assign(
 function zomStart(from) {
   const p = player, K = GRW?.site('knossos');
   if (ZOM.on) { toast('THE DEAD ARE ALREADY UP'); return; }
-  if (!K || p.pos.z >= GRW_Z || state !== 'play') { toast('THE DEAD ARE WOKEN AT KNOSSOS · IN THE NEW WORLD'); return; }
+  if (!K || p.pos.z >= GRW_Z || realm === 'under' || state !== 'play') { toast('THE DEAD ARE WOKEN AT KNOSSOS · IN THE NEW WORLD'); return; }
   if (!from && Math.hypot(p.pos.x - K.x, p.pos.z - K.z) > 600) { toast(`GO TO KNOSSOS TO WAKE THEM · ${fmtDist(Math.hypot(p.pos.x - K.x, p.pos.z - K.z)).toUpperCase()}`); return; }
   if (time - ZOM.endT < 8) return;
   Object.assign(ZOM, { on: true, host: !from, hostId: from || NET.id || 'me', wave: 0, phase: 'rest', t: from ? 99 : 5, left: 0, fire: 100, x: K.x, z: K.z, y: Math.max(terrainAt(K.x, K.z), WATER), kills: 0, seen: time, away: 0 });
@@ -22677,7 +22735,7 @@ function zomHeard(m) {   // (zs: from the screen that runs them)
 function zomHit(m) { if (!m || !ZOM.on || !ZOM.host) return; const u = ZOM.list.find(u => u.id === (m.id | 0)); if (u) { u.hp -= cjN(m.n, 0, 12); if (u.hp <= 0) { ZOM.kills++; zomGone(u, true); } } }
 function updateZom(dt) {
   const Z = ZOM, p = player; if (!Z.on) return;
-  if (p.pos.z >= GRW_Z || COSMOS.on || PL.on) { zomEnd(false, true); return; }
+  if (p.pos.z >= GRW_Z || realm === 'under' || COSMOS.on || PL.on) { zomEnd(false, true); return; }
   // the fire they are held from
   for (let i = 0; i < 2; i++) emit(Z.x + rnd(1.3), Z.y + 0.3 + Math.random() * 1.2, Z.z + rnd(1.3), rnd(0.7), 2 + Math.random() * 3.5 * (0.3 + Z.fire / 140), rnd(0.7), 0.5 + Math.random() * 0.5, pick(EMBER), 3, 0.8);
   const mine = state === 'play' && p.form !== 'phoenix' && p.pos.y < terrainAt(p.pos.x, p.pos.z) + 4;
@@ -22988,11 +23046,12 @@ function sgHear(text) {
   if (!SG.m || SG.film || state !== 'play') return false;
   const F = SG_FRONTS[SG.m.front]; let who = '', bd = 2500;
   for (const g of F?.gods || []) { const B = SG.birds.get(g); if (B && B.bird.group.visible) { const d = B.pos.distanceTo(player.pos); if (d < bd) { bd = d; who = g; } } }
+  if (!who && SG.m.sit) who = SG.m.who || '';   // (in the middle of a task of the book: whoever is with him)
   if (!who) return false; sgTalk(who, text, null); return true;
 }
 async function sgTalk(who, text, P) {
   const hist = (SG.hist[who] ||= []); hist.push({ role: 'me', text }); if (P) { P.waiting = true; P.said++; sgPickClock(); }
-  const sit = P?.situation || (SG.m ? `TONIGHT the Titans have climbed out of Tartarus and the gods are fighting them across Greece in the shape of enormous birds. You are fighting at ${SG_FRONTS[SG.m.front].where.toLowerCase()} against ${SG_FRONTS[SG.m.front].titans.map(sgName).join(' and ') || 'what is climbing out of the pit'}. Icarus is fighting beside you: ${SG.obj.toLowerCase()}. Answer in the middle of the fight: short.` : 'TONIGHT the Titans have climbed out of Tartarus.');
+  const sit = P?.situation || SG.m?.sit || (SG.m ? `TONIGHT the Titans have climbed out of Tartarus and the gods are fighting them across Greece in the shape of enormous birds. You are fighting at ${SG_FRONTS[SG.m.front].where.toLowerCase()} against ${SG_FRONTS[SG.m.front].titans.map(sgName).join(' and ') || 'what is climbing out of the pit'}. Icarus is fighting beside you: ${SG.obj.toLowerCase()}. Answer in the middle of the fight: short.` : 'TONIGHT the Titans have climbed out of Tartarus.');
   let j = null;
   try { const r = await fetch('/api/hub?fn=saga', { method: 'POST', headers: authH({ 'Content-Type': 'application/json' }), signal: AbortSignal.timeout(15000),
     body: JSON.stringify({ who, situation: sit, said: text, history: hist.slice(-9, -1), offers: P ? P.opts.map(q => ({ id: q.id, text: q.text })) : [], name: heroName, known: sgKnown(), favor: SG.favor[who] || 0 }) }); if (r.ok) j = await r.json(); } catch {}
@@ -23432,8 +23491,8 @@ function sgFade(on) { let f = $('sgFade'); if (!f) { f = document.createElement(
 async function sgPut(P0, form, look) {
   let P = P0;
   const up0 = P.y - Math.max(GRW.h(P.x, P.z), WATER);   // (how high over the ground he is to be: the ground itself may come in finer once he is there)
-  SG.busy = true; sgFade(1); await sleep(560); await GRW.ready(P.x, P.z, 2600).catch(() => {}); P = P.clone(); P.y = Math.max(GRW.h(P.x, P.z), WATER) + up0;
-  const p = player; if (state === 'dead') { SG.busy = false; sgFade(0); return; }
+  SG.busy = true; sgFade(1); await sleep(560); grHome(); await GRW.ready(P.x, P.z, 2600).catch(() => {}); P = P.clone(); P.y = Math.max(GRW.h(P.x, P.z), WATER) + up0;
+  const p = player; if (state === 'dead') { SG.busy = false; sgFade(0); return; } grwSurface(P.x, P.z);
   p.form = form; if (form === 'human') p.wings = false; p.pos.copy(P); p.vel.set(0, 0, 0); p.vy = 0; p.speed = form === 'phoenix' ? 58 : 0; p.pitch = 0; p.bank = 0; p.fallTop = p.pos.y; p.grounded = false; p.burnout = false; p.flame = Math.max(p.flame, 0.8);
   if (look) p.yaw = Math.atan2(-(look.x - P.x), -(look.z - P.z)); checkpoint.copy(P); SHORE.realm = '';
   streamChunks(Math.floor(P.x / CHUNK), Math.floor(P.z / CHUNK), 40); camBlendFrom(0.4); await sleep(200); sgFade(0); SG.busy = false;
@@ -23452,7 +23511,7 @@ function sgBoot(again) {
   if (!GRW?.mount || !again && /[?&]saga=off\b/.test(location.search)) return;
   if (!again && /[?&]saga=reset\b/.test(location.search)) try { localStorage.removeItem(SG_KEY); } catch {}
   const s = sgLoad();
-  if (s && s.act === 'done') { SG.act = 'done'; Object.assign(SG, { fronts: s.fronts || {}, flags: s.flags || {}, favor: s.favor || {}, threads: s.threads || [], talks: s.talks || {}, mem: s.mem || { done: [] } }); { const next = sgCh.find(c => !SG.mem.done.includes(c.id)); if (next) setTimeout(() => toast(`THE NEXT MEMORY · ${next.title} · SAY "REMEMBER" OR /memory`), 6000); } story.titans = 'stone'; for (const o of titans) seatTitan(o, TITAN_R1, !(o.id === 'mnemosyne' && SG.flags.guide === 'mnemosyne')); return; }   // (the morning after, as he left it)
+  if (s && (s.act === 'done' || s.act === 'mem')) { SG.act = 'done'; Object.assign(SG, { fronts: s.fronts || {}, flags: s.flags || {}, favor: s.favor || {}, threads: s.threads || [], talks: s.talks || {}, mem: s.mem || { done: [] } }); { const next = sgCh.find(c => !SG.mem.done.includes(c.id)); if (next) setTimeout(() => toast(`THE NEXT MEMORY · ${next.title} · SAY "REMEMBER" OR /memory`), 6000); } story.titans = 'stone'; for (const o of titans) seatTitan(o, TITAN_R1, !(o.id === 'mnemosyne' && SG.flags.guide === 'mnemosyne')); return; }   // (the morning after, as he left it)
   sgUi(); SG.on = true; story.titans = 'saga'; for (const o of titans) { o.group.visible = false; o.active = false; }
   WAR.on = false; WAR.checked = true;
   if (s && s.act === 'night') { Object.assign(SG, { act: 'night', hour: s.hour | 0, fronts: s.fronts || {}, flags: s.flags || {}, favor: s.favor || {}, threads: s.threads || [], talks: s.talks || {} }); sgWake(); toast(`THE NIGHT GOES ON · ${SG_CLOCK[SG.hour]}`); sgToHouse(); return; }
@@ -23961,33 +24020,46 @@ function grDoors(on, page = '') {
     if (inNight) row('go', 'GO ON WITH THE NIGHT'); else row('night', kept ? 'GO BACK TO THE NIGHT THE TITANS ROSE' : 'THE NIGHT THE TITANS ROSE', 'the war, front by front');
     row('book', `THE BOOK OF THE HEROES · ${sgCh.length} CHAPTERS`, 'any of them');
     if (GM.beasts) row('monsters', `THE MONSTERS · ${GM.beasts.ids.length} FIGHTS`, 'straight to any of them');
-    row('talos', 'TALOS', 'the bronze giant on the shore of Crete'); row('dead', 'THE WAVES OF THE DEAD', 'hold the fire at Knossos');
-    row('house', 'THE HOUSE OF THE TWELVE', 'on Olympus, above the cloud'); row('faiths', 'THE WORLDS OF THE FAITHS', 'out in space');
+    row('flight', 'THE FLIGHT WITH YOUR FATHER', 'the labyrinth, the wings, the sun'); row('talos', 'TALOS', 'the bronze giant on the shore of Crete'); row('dead', 'THE WAVES OF THE DEAD', 'hold the fire at Knossos');
+    row('house', 'THE HOUSE OF THE TWELVE', 'on Olympus, above the cloud'); row('under', 'THE UNDERWORLD', 'down through the sea: Charon, the Styx, the house of Hades'); row('isles', 'AEOLIA · THE ISLANDS IN THE SKY', 'where the winds are kept'); row('faiths', 'THE WORLDS OF THE FAITHS', 'out in space');
     row('first', 'THE FIRST WORLD', 'the Olympus you know'); row('close', 'NOT NOW'); }
   el.classList.remove('sg-hide'); el.scrollTop = 0;
 }
 // out of whatever part of the saga he is in, leaving it as it was (the night is kept, to be gone back to)
 function sgLeave() {
   if (SG.act !== 'mem' && SG.act !== 'done' && SG.on) { if (SG.act === 'night') { sgSave(); try { localStorage.setItem(SG_NIGHT, localStorage.getItem(SG_KEY) || ''); } catch {} } }
+  if (SG.film) { SG.film.done = null; sgFilmEnd(); }   // (a film half way through does not go on over wherever he goes next)
   if (SG.step) { try { SG_STEP[SG.step.k].end?.(SG.step, SG.st); } catch {} } SG.step = null; SG.m = null; SG.obj = SG.obj2 = ''; sgMarksOff(); sgHostClear(); sgFolkClear(); sgBeastsClear(); for (const f of SG.fires) f.on = false; storm = 0; SG.red = 0; WAR.red = 0;
   if (SG.kro) { if (otherById.kronos) otherById.kronos.sg = SG.kro; SG.kro = null; }
   for (const o of titans) if (o.sg) sgTitanStone(o); for (const B of SG.birds.values()) { B.front = ''; B.bird.group.visible = false; }
   SG.act = 'done'; SG.on = false; SG.cam = false; story.titans = 'stone'; SG.flags.guide ||= 'mnemosyne'; SG.mem ||= { done: [] }; if (dayT > 0.8 || dayT < 0.2) dayT = 0.32; sgSave();
 }
+function grHome() { if (COSMOS.on) { cosmosLeave(true); const E = COSMOS.exit; if (E) player.pos.set(E.x, SKY_LIMIT - 160, E.z); } if (PL.on) plOff('home'); }   // (home under the sky, wherever out there he is, before he is set down anywhere)
 async function grDoor(k) {
   sgUi(); const el = $('sgBoard'), shut = () => { SG.board = false; el.classList.add('sg-hide'); };
   if (k === 'close' || k === 'go') { shut(); if (k === 'go' && SG.act === 'night' && !SG.m) sgBoard(true); return; }
   if (k === 'faiths' || k === 'monsters') return grDoors(true, k); if (k === 'back') return grDoors(true);
   if (k === 'first') { shut(); return worldGo(false); }
+  dlg.queue.length = 0; dlg.cur = null; stopVoice();   // (what was being said belonged to where he was)
   if (k === 'book') { shut(); if (SG.act !== 'done') sgLeave(); return sgMemBoard(true); }
+  if (PL.on || COSMOS.on) { shut(); sgFade(1); await sleep(520); grHome(); if (k === 'night' || k === 'flight') setTimeout(() => sgFade(0), 80); }   // (from out among the stars, any door still opens: from one faith's world straight to the next)
   if (k === 'night') { shut(); sgLeave(); let kept = ''; try { kept = localStorage.getItem(SG_NIGHT) || ''; localStorage.removeItem(SG_NIGHT); } catch {} if (kept) { const mem = SG.mem; try { localStorage.setItem(SG_KEY, kept); } catch {} SG.mem = mem; } else try { localStorage.removeItem(SG_KEY); } catch {} SG.checked = true; return sgBoot(true); }
   shut(); if (SG.act !== 'done') sgLeave();
-  if (PL.on || COSMOS.on) { toast('COME HOME FIRST'); return; }
   if (k === 'talos') { sgFade(1); await sleep(500); MON.backT = 0; await grwGo('amnisos', 'phoenix'); player.form = 'phoenix'; player.pos.y += 160; player.speed = 58; player.flame = 1; sgFade(0); toast('TALOS WALKS THE SHORE BY AMNISOS'); return; }
   if (k === 'dead') { sgFade(1); await sleep(500); await grwGo('knossos', 'human'); player.flame = 1; sgFade(0); zomStart(); return; }
+  if (k === 'flight') return creteCmd();
+  if (k === 'under') { if (realm === 'under') { toast('YOU ARE THERE ALREADY'); return; } return grUnder(); }
+  if (k === 'isles') { const A = GR_ISLES[0]; await sgPut(sgV(A[0] - 300, A[2] + 60, A[1] + 390), 'phoenix', sgV(A[0], 0, A[1])); toast(A[5]); return; }
   if (k === 'house') { await sgPut(sgHouse(), 'human', sgV(MOUNT.x, SUMMIT, MOUNT.z + 3000)); return; }
   if (k.startsWith('mon:')) return grMonster(k.slice(4));
   if (k.startsWith('fw:')) return fwGo(k.slice(3));
+}
+// down: off Tainaron, where the way to the dead was always said to be, folded and falling, and through
+async function grUnder() {
+  const T = GRW.site('tainaron'); let C = null; const wet = (x, z) => { for (let i = 0; i < 8; i++) if (GRW.h(x + Math.cos(i * 0.785) * 170, z + Math.sin(i * 0.785) * 170) > WATER - 6) return false; return GRW.h(x, z) < WATER - 6; };
+  for (let r = 400; r < 6000 && !C; r += 200) for (let a = 0; a < 6.283 && !C; a += 0.4) { const x = T.x + Math.cos(a) * r, z = T.z + Math.sin(a) * r; if (wet(x, z)) C = sgV(x, WATER + 250, z); }
+  if (!C) return; await sgPut(C, 'phoenix', T); if (state !== 'play' || player.form !== 'phoenix') return;
+  toast('TAINARON · THE WAY DOWN TO THE DEAD'); player.pitch = -1.15; player.speed = 150; player.flame = 1; enterSea(-1); if (player.sub) player.sub.auto = true;
 }
 // one of the book's monsters, by itself: on the country it belongs to, and the list again when it is over
 const GR_LAIR = { lion: 'corinth', hydra: 'mycenae', cerberus: 'sparta', bull: 'phaistos', boar: 'thebes', chimera: 'rhodes', talos: 'malia', minotaur: 'knossos', medusa: 'kythera', cetus: 'naxos', python: 'delphi', aresdragon: 'thebes', argus: 'mycenae', sphinx: 'thebes', polyphemus: 'zakros', scylla: 'naxos', typhon: 'thebes', cronus: 'phaistos', kronos: 'delphi' };
@@ -27215,7 +27287,7 @@ function voiceRun(a) {
     case 'bird': if (SH.def) shapeshift('phoenix'); else if (!turnForm('bird')) voiceFly(); toast('THE BIRD'); break;   // (where he stands, or as he falls: the bird, going on as he was)
     case 'human': if (SH.def) shapeshift('myself'); else if (p.form === 'phoenix' && !p.cine && !turnForm('human')) becomeHuman(); toast('A MAN AGAIN'); break;
     case 'land': AP.kind = 'land'; AP.t0 = time; AP.perch = false; toast('LANDING'); break;
-    case 'nova': if (p.dive) boilWater(); else if (udNear(10)) nova(); else if (vultNear(70)) airNova(); else toast('NOTHING HERE TO BURN'); break;
+    case 'nova': if (p.dive) boilWater(); else if (udNear(10)) nova(); else if (vultNear(70)) airNova(); else if (PL.on && gmDo('faiths', 'nova', p.pos)) shock(p.pos.x, p.pos.y + 0.7, p.pos.z, 0x7fb0ff, 20, 0.6); else toast('NOTHING HERE TO BURN'); break;   // (on a faith's world it only makes them look up)
     case 'blow': gustBlow(); break;
     case 'perch': if (p.form === 'phoenix') { AP.kind = 'land'; AP.t0 = time; AP.perch = true; toast('LANDING AS THE BIRD'); } break;
     case 'glide': if (p.form === 'phoenix' && k === 'wings') pressSpace(); else if (p.form === 'human' && !p.grounded) { AP.kind = 'spread'; AP.t0 = time; } else voiceFly(); toast('GLIDE'); break;
@@ -28999,7 +29071,7 @@ function titleCard(big, small, ms = 1900, col = null) {
   clearTimeout(titleCard.t); titleCard.t = setTimeout(() => c.classList.remove('show'), ms);
 }
 function startTalk(g, said = null) {
-  if (state !== 'play') return;
+  if (state !== 'play' || grwTold()) return;
   STATS.d.talks++;
   if (MENU.open) menuShow(false);   // (a conversation has the screen: the menu goes up out of its way)
   state = 'talk'; talk.god = g; talk.token++; talk.busy = false; talk.text = ''; talk.shown = 0; talk.idx = 0; talk.final = false; talk.hold = 0;
@@ -29530,6 +29602,7 @@ function heard(text, recorded = false) {
   if (state === 'prologue') { if (words <= 4 && /\b(skip|move on|get on with it)\b/.test(low)) { if (!(time - pro.skipT < 3)) pro.skipT = time; proSkip(); } else newbHeard(text); return; }   // (said once: it is not a slip of the thumb)
   if (state === 'end') { if (words <= 4 && /\b(continue|close|keep (going|flying))\b/.test(low)) closeEnd(); return; }
   if ((SG.on || SG.board) && (SG.board && sgBoardHeard(text) || SG.pick && sgHear(text))) return;   // (the saga: where Hermes takes him next; or his answer, in his own words)
+  if (PL.on && gmDo('faiths', 'talk', text)) return;   // (said to somebody on a faith's world)
   if (GRW && SG.act === 'done' && !SG.on && words <= 5 && /\b(remember|memor(y|ies))\b/.test(low)) { sgMemBoard(true); return; }   // (the memories, after the war)
   if (PATRON.picking && !PATRON.id && /\b(any( of them| one)?|anyone|surprise me|you (choose|decide|pick)|(let )?the gods (can )?decide|whoever|i don'?t (mind|care))\b/.test(low)) { choosePatron(pick(Object.keys(PATRONS))); return; }
   if (GUIDE.open && (state === 'play' || state === 'map')) { if (words <= 3 && /\b(close|never ?mind|that'?s all|thank(s| you)|go away|bye)\b/.test(low)) guideShow(false); else guideAsk(text); return; }   // (her panel is open: it is said to her, and to nobody else)
@@ -33971,7 +34044,7 @@ function creteWorld() {
 // Whoever is in the opening is on Crete for anyone who has been through it already and has flown out to watch: on the
 // tower, then in the air, then falling. He himself sees and hears nobody until he has come down on Olympus.
 function proNet(dt) {
-  if (!API.mp) return;
+  if (!API.mp || GRW) return;   // (in the new world there is no Crete of his father's to fly out to and watch from)
   if (!NET.sb) netStart();
   if (!NET.on || !NET.ch || (NET.sendT -= dt) > 0) return;
   NET.sendT = 0.4;
@@ -34237,11 +34310,12 @@ function creteBegin(forced) {
   if (GFLY.on) gflyEnd(true); if (CHAT.open) closeChat(); if (MENU.open) menuShow(false); if (state === 'map') closeMap(); if (GODM.on) godMode(false, true);
   pro.back = { pos: p.pos.clone(), realm, form: p.form, grounded: p.grounded, yaw: p.yaw, hy: human.group.rotation.y, forced: !!forced, tour: !!forced };
   startPrologue(); pro.waitMic = false;
-  if (forced) setTimeout(() => { if (state === 'prologue') toast('THE STORY HAS CHANGED · CRETE ONCE MORE · EVERYTHING YOU HAVE IS KEPT'); }, 4400);
+  if (forced && !GRW) setTimeout(() => { if (state === 'prologue') toast('THE STORY HAS CHANGED · CRETE ONCE MORE · EVERYTHING YOU HAVE IS KEPT'); }, 4400);
   return true;
 }
 function creteReturn() {
   const B = pro.back, p = player; pro.back = null; if (!B) return;
+  if (GRW) return grwAfterFlight(B);
   if (B.realm !== realm) setRealm(B.realm, B.pos.x, B.pos.z);
   state = 'play'; camera.rotation.order = 'XYZ'; $('hud').classList.remove('hidden');
   p.pos.copy(B.pos); p.vel.set(0, 0, 0); p.cine = null; p.perch = false; p.takeoff = null; p.tumble = false; p.sub = null; p.flame = 1;
@@ -34259,9 +34333,26 @@ function creteReturn() {
   setTimeout(() => say([B.tour ? 'Olympus again. Everything you had is still yours. And somebody is coming up to meet you.' : 'Back where you were. Crete is behind you again.']), 700);
   saveSoon();
 }
+// In the new world the flight with his father comes before everything, for anyone whose first world it is: the wax goes, the sea
+// takes him, and what he wakes to is the night the Titans rose. Anyone else finds it among the doors; and then he comes back up
+// out of the water he fell into, off Ikaria, as what he is now.
+function grwAfterFlight(B) {
+  const p = player; state = 'play'; camera.rotation.order = 'XYZ'; $('hud').classList.remove('hidden');
+  Object.assign(p, { cine: null, perch: false, takeoff: null, tumble: false, sub: null, dive: null, flame: 1, wings: false }); p.vel.set(0, 0, 0); SEA.trans = false;
+  if (B.forced) {   // (his first night: see sgRise, which begins as soon as this is over)
+    GRW.fresh = false; p.form = 'human'; p.scale = 1; p.burnout = false; grwPut(GRW.start.x, GRW.start.z); human.group.rotation.y = 0; camYaw = 0; camera.position.set(p.pos.x + 3, p.pos.y + 5, p.pos.z + 14); lookAt.copy(p.pos); saveSoon(); return; }
+  const S = GRW.site('ikaria'), F = GRS.spots.get('ikaria') || S; sgFade(1); GRW.ready(F.x, F.z, 2600).catch(() => {}).then(() => {
+    let x = F.x, z = F.z + 420; for (let r = 620, ok = false; r < 3000 && !ok; r += 120) for (let a = 0; a < 6.283 && !ok; a += 0.5) { const X = F.x + Math.sin(a) * r, Z = F.z + Math.cos(a) * r; let wet = true; for (let i = 0; i < 6; i++) if (GRW.h(X + Math.cos(i) * 90, Z + Math.sin(i) * 90) > WATER - 4) wet = false; if (wet) { x = X; z = Z; ok = true; } }
+    if (state !== 'play') { sgFade(0); return; }
+    const yaw = Math.atan2(-(F.x - x), -(F.z - z)) + 1.1; Object.assign(p, { form: 'phoenix', grounded: false, wings: false, scale: 1, burnout: false, yaw, pitch: 0.75, bank: 0, turn: 0, speed: 130, vy: 8, flame: 1 }); flags.morphed = true;
+    p.pos.set(x, WATER + 6, z); p.fallTop = p.pos.y; checkpoint.copy(p.pos); SHORE.realm = ''; resetPose(); trailRib.key = null; phoenix.tails.forEach(t => t.ok = false); camYaw = yaw; camera.position.set(x + Math.sin(yaw) * 20, WATER + 5, z + Math.cos(yaw) * 20); lookAt.copy(p.pos);
+    streamChunks(Math.floor(x / CHUNK), Math.floor(z / CHUNK), 40); sgFade(0); breach(x, WATER + 0.4, z, true, false); tsunami(x, z, 0.8); audio.sfx.splash(true); audio.sfx.rebirth?.(); flash = Math.max(flash, 0.4);
+    titleCard('IKARIA', 'the sea that has your name', 3600, '#e8c98a'); witness('fell into the sea off Ikaria once more, and came up out of it burning'); saveSoon(); });
+}
 // /crete: the opening once more, for whoever asks (the keeper's way back to it; anyone else may watch it again too)
 function creteCmd() {
-  if (state !== 'play' || player.cine || player.mount || MATCH.phase || LIVE.on) { toast('NOT NOW'); return; }
+  if (state !== 'play' || player.cine || player.mount || MATCH.phase || LIVE.on || grwBusy() || PL.on || COSMOS.on) { toast('NOT NOW'); return; }
+  if (GRW) { grwSurface(player.pos.x, player.pos.z); dlg.queue.length = 0; dlg.cur = null; gmDo('score', 'stop', 1); SGM.cue = ''; }
   creteBegin(false);
 }
 const proBump = (t, a, b, c, d) => smoothstep(a, b, t) * (1 - smoothstep(c, d, t));
@@ -34745,7 +34836,7 @@ function titlePress(down) {
 function titleAsk() {
   if (titleFly.asked) return;
   titleFly.asked = true; $('title').classList.add('asked', 'flown');
-  if (resumed) { $('nameAsk').textContent = nameInput.value ? `welcome back, ${nameInput.value.toLowerCase()}` : 'welcome back'; $('goBtn').textContent = TOUCH ? 'CONTINUE' : 'ENTER — CONTINUE'; }
+  if (resumed && !GRW?.fresh) { $('nameAsk').textContent = nameInput.value ? `welcome back, ${nameInput.value.toLowerCase()}` : 'welcome back'; $('goBtn').textContent = TOUCH ? 'CONTINUE' : 'ENTER — CONTINUE'; }
   else $('goBtn').textContent = TOUCH ? 'BEGIN' : 'ENTER — BEGIN';
   if (!TOUCH) setTimeout(() => { if (state === 'title' && !LIVE.on && document.activeElement !== nameInput) nameInput.focus({ preventScroll: true }); }, 400);   // (not over the film of his own bird: there the keys are for flying, and the first one he touches takes it)
 }
@@ -45368,7 +45459,7 @@ function plHit(x, y, z, m) {
     const ex = x - sx, ez = z - sz, rr = s.r + m, d2 = ex * ex + ez * ez; if (d2 > rr * rr || y < s.y0 - m || y > s.y1 + m) return false;
     const d = Math.sqrt(d2) || 0.01, top = y - s.y1, bot = s.y0 - y;
     if (top > -m && top > d - s.r) { _hit.nx = 0; _hit.ny = 1; _hit.nz = 0; } else if (bot > -m && bot > d - s.r) { _hit.nx = 0; _hit.ny = -1; _hit.nz = 0; } else { _hit.nx = ex / d; _hit.ny = 0; _hit.nz = ez / d; }
-    _hit.soft = !!s.soft; _hit.what = s.what; _hit.core = 1 - d / rr; h = _hit; return true; });
+    _hit.soft = !!s.soft; _hit.gentle = !!s.gentle; _hit.what = s.what; _hit.core = 1 - d / rr; h = _hit; return true; });
   if (h) return h;
   if (PL.isl) { const I = plIsle(x, z, true); if (I) { const d = I.top - y, r = I.r; if (d > 2.5 && d < 8 + r * 1.6) {   // (the cloud under an island's top: widest just under it, gone to nothing below)
     const ex = x - I.x, ez = z - I.z, R = r * (1 - 0.85 * clamp((d - 6) / (r * 1.5), 0, 1)) + m, d2 = ex * ex + ez * ez;
@@ -45614,8 +45705,9 @@ const FW_HOUSE = {
   ziggurat(B, O, c) { B(40, 8, 30, 0, 4, -4, c.stone); B(30, 7, 22, 0, 11.5, -4, c.stone2); B(20, 6, 14, 0, 18, -4, c.stone); B(9, 5, 7, 0, 23.5, -4, c.blue); B(5, 15, 26, 0, 7.5, 16, c.stone2); for (const k of [-1, 1]) B(4, 8, 18, k * 14, 4, 16, c.stone2); },
 };
 function fwDress(B, lx, lz, yaw) {
-  const F = GRW ? fwOf(B.id) : null; if (FW.grp) { PL.grp.remove(FW.grp); FW.grp.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); FW.grp = null; } FW.at = null; FW.sols = []; FW.told = '';
+  const F = GRW ? fwOf(B.id) : null; if (FW.grp) { PL.grp.remove(FW.grp); FW.grp.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); FW.grp = null; } FW.at = null; FW.sols = []; FW.told = ''; FW.f = null;
   if (!F || F.live && !FW_LIVE || B.kind === 3) return;
+  FW.f = F;
   if (GM.faiths) { gmDo('faiths', 'dress', B, F, lx, lz, yaw); return; }
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), ax = plWrap(lx + fx * 240), az = plWrap(lz + fz * 240), y = plH(PL_O + ax, PL_O + az), ry = Math.atan2(-fx, -fz);   // (ahead of where he came down, its door toward him)
   const acc = newAcc(), cs = F.cl.map(h => col(h)), c = { stone: col('#d6ceb8'), stone2: col('#b8ae96'), roof: col('#5a4a3e'), gold: col('#e0b040'), glass: [0.4, 0.6, 1.4], dark: col('#1c1a18'), dome: col('#e6e2d6'), pave: col('#cfc6b0'), water: col('#3a7aa8'),
@@ -45636,7 +45728,7 @@ function fwDress(B, lx, lz, yaw) {
 // ═════════ the new world's own files: the score (world/score.js), the monsters (world/beasts.js), the book (world/book.js) and
 //           the worlds of the faiths (world/faiths.js). Each gives open(G); G is what it may use of the game, listed here and nowhere
 //           else. One that does not come, or breaks, is said once in the console and done without: the older way of doing it stays
-const gx = () => ({ THREE, scene, camera, player, terrainAt, groundAt, WATER, MOUNT, SUMMIT, GRW, GRW_Z, TOUCH, toast, shock, burst, emit, EMBER, FLAME, QUAKE, strike, godTime, witness, clamp, rnd, pick, damp, smoothstep, wrapAngle, mulberry32, sleep, $, audio, FOES, MON, MON_G, cjGuard, otherById, titans, SHORE, camBlendFrom, streamChunks, CHUNK, stopVoice, dlg, SG, SG_STEP, SG_BEASTS, SG_ITEM, SG_GODS, SG_M, SG_FRONTS, SG_FRONT_IDS, SG_GUIDE, sgAt, sgFlat, sgCenter, sgHouse, sgName, sgSave, sgThread, sgFavor, sgLine, sgVoice, sgFilm, sgFilmEnd, sgShot, sgV, sgOrbit, sgAsk, sgTitanUp, sgTitanH, sgTitanStone, sgTitanDown, sgBird, sgCast, sgBeam, sgHostAdd, sgHostTick, sgHostClear, sgHostHurt, sgNova, sgFolkAdd, sgFolkClear, sgFireAdd, sgRingMesh, sgMark, sgMarksOff, sgPt, sgNear, sgRingPath, sgSpread, sgAnvil, sgChasm, sgFade, sgPut, sgNextStep, sgStepEnd, sgSite, sgFolkPt, sgCh, sgBeastsClear, sgBeastUp, sgBeastHurt, sgUi, AUID, udGeo, UD, PL, PL_O, PL_W, plWrap, plLay, plH, plHit, plHash, COSMOS, newAcc, accToGeo, box, blob, col, rotXZ, FAITHS, FW, fwOf, fwBody, die, grwGo, grwPut, placeMarker, fmtDist, human, phoenix, capeMat, conjLeave, axes, sgThreadsShow, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
+const gx = () => ({ THREE, scene, camera, player, terrainAt, groundAt, WATER, MOUNT, SUMMIT, GRW, GRW_Z, TOUCH, toast, shock, burst, emit, EMBER, FLAME, QUAKE, strike, godTime, witness, clamp, rnd, pick, damp, smoothstep, wrapAngle, mulberry32, sleep, $, audio, FOES, MON, MON_G, cjGuard, otherById, titans, SHORE, camBlendFrom, streamChunks, CHUNK, stopVoice, dlg, SG, SG_STEP, SG_BEASTS, SG_ITEM, SG_GODS, SG_M, SG_FRONTS, SG_FRONT_IDS, SG_GUIDE, sgAt, sgFlat, sgCenter, sgHouse, sgName, sgSave, sgThread, sgFavor, sgLine, sgVoice, sgFilm, sgFilmEnd, sgShot, sgV, sgOrbit, sgAsk, sgTitanUp, sgTitanH, sgTitanStone, sgTitanDown, sgBird, sgCast, sgBeam, sgHostAdd, sgHostTick, sgHostClear, sgHostHurt, sgNova, sgFolkAdd, sgFolkClear, sgFireAdd, sgRingMesh, sgMark, sgMarksOff, sgPt, sgNear, sgRingPath, sgSpread, sgAnvil, sgChasm, sgFade, sgPut, sgNextStep, sgStepEnd, sgSite, sgFolkPt, sgCh, sgBeastsClear, sgBeastUp, sgBeastHurt, sgUi, AUID, udGeo, UD, PL, PL_O, PL_W, plWrap, plLay, plH, plHit, plHash, COSMOS, newAcc, accToGeo, box, blob, col, rotXZ, FAITHS, FW, fwOf, fwBody, die, grwGo, grwPut, placeMarker, fmtDist, human, phoenix, capeMat, conjLeave, axes, hitTest, sgThreadsShow, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
   get state() { return state; }, set state(v) { state = v; }, get time() { return time; }, set time(v) { time = v; }, get storm() { return storm; }, set storm(v) { storm = v; }, get dayT() { return dayT; }, set dayT(v) { dayT = v; }, get flash() { return flash; }, set flash(v) { flash = v; }, get camShake() { return camShake; }, set camShake(v) { camShake = v; }, get timeK() { return timeK; }, set timeK(v) { timeK = v; }, get realm() { return realm; }, set realm(v) { realm = v; }, get dir3() { return dir3; }, FLIP, down, boosting, sgBeastTick, fellRing,
   get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; }, get camDist() { return camDist; }, set camDist(v) { camDist = v; }, get phxDist() { return phxDist; }, set phxDist(v) { phxDist = v; }, get camYawOff() { return camYawOff; }, set camYawOff(v) { camYawOff = v; }, get dragging() { return dragging; } });
 const GM_FILES = { score: './world/score.js', beasts: './world/beasts.js', book: './world/book.js', faiths: './world/faiths.js' };
@@ -45644,10 +45736,11 @@ function gmBoot() { const G = gx(); GM.ready = Promise.all(Object.entries(GM_FIL
 // the book as world/book.js tells it, in place of the short one above (what was lived stays lived: it is kept by chapter id)
 function gmBook(B) { if (B?.steps) for (const [k, v] of Object.entries(B.steps)) SG_STEP[k] ||= v; if (!B?.chapters?.length) return; sgCh.splice(0, sgCh.length, ...B.chapters); for (const k of Object.keys(SG_CH)) delete SG_CH[k]; sgCh.forEach((c, i) => { SG_CH[c.id] = { ...c, i }; }); }
 const gmDo = (k, f, ...a) => { const M = GM[k]; if (!M || !M[f]) return undefined; try { return M[f](...a); } catch (e) { if (!(M.bad ||= {})[f]) { M.bad[f] = 1; console.error('the new world: ' + k + '.' + f, e); } return undefined; } };
+function fwName() { return PL.on && FW.f ? FW.f.name : ''; }   // (what the corner of the screen calls the world he stands on: whose it is, not what it is made of)
 function fwBody(id) { for (let k = -3; k <= 3; k++) for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const c = czCell(i, j, k); if (c && fwOf(c.id)?.id === id) return c; } return null; }
 async function fwGo(id) {   // (from the list of doors: set down over it, as if he had flown there)
   const B = fwBody(id); if (!B || PL.on) return false; GRW_CH1.done = true; try { localStorage.setItem('icarus.greece.ch1', '1'); } catch {}
-  sgFade(1); await sleep(520); const p = player; p.form = 'phoenix'; p.wings = false; p.flame = 1; p.grounded = false; B.pos ||= COSMOS.pos.clone(); B.pos.set(B.x, B.y, B.z); COSMOS.pos.set(B.x, B.y + B.R * 1.3, B.z); plEnter(B); await sleep(300); sgFade(0); return true;
+  sgFade(1); await sleep(520); const p = player; grwSurface(p.pos.x, p.pos.z); p.form = 'phoenix'; p.wings = false; p.flame = 1; p.grounded = false; B.pos ||= COSMOS.pos.clone(); B.pos.set(B.x, B.y, B.z); COSMOS.pos.set(B.x, B.y + B.R * 1.3, B.z); plEnter(B); await sleep(300); sgFade(0); return true;
 }
 function fwStep(dt) {
   if (GM.faiths) { gmDo('faiths', 'step', dt); return; }
@@ -45774,7 +45867,7 @@ function plEnter(B) {
 function plOff(how) {
   if (!PL.on) return;
   const p = player, C = COSMOS, B = PL.B;
-  PL.on = false; PL.grp.visible = false; camera.layers.set(0); FLY.g = PL.g0;
+  PL.on = false; PL.grp.visible = false; camera.layers.set(0); FLY.g = PL.g0; gmDo('faiths', 'leave');
   if (PL.fog0) { scene.fog.color.copy(PL.fog0[0]); scene.fog.near = PL.fog0[1]; scene.fog.far = PL.fog0[2]; }
   checkpoint.copy(PL.ck); document.body.classList.remove('planet'); czBar(false); PL.boltL.intensity = 0; ROOST.on = false;
   postMat.uniforms.uFlashCol.value.setRGB(1, 0.75, 0.45); trailRib.key = null; phoenix.tails.forEach(tl => tl.ok = false);
@@ -45951,7 +46044,7 @@ function plStep(dt) {
 function plBar() {
   const el = COSMOS.barEl; if (!el || (PL.barT = (PL.barT || 0) - 1) > 0) return; PL.barT = 15;
   el.classList.toggle('on', state === 'play' && !document.body.classList.contains('photo'));
-  el.firstChild.textContent = `ON ${PL.name} · ${CZ_SAY[PL.kind]} · ${PL_G[PL.kind].toFixed(2)} G`;
+  el.firstChild.textContent = `ON ${PL.name} · ${GRW && fwName() || CZ_SAY[PL.kind]} · ${PL_G[PL.kind].toFixed(2)} G`;
   el.children[1].textContent = PL.found?.has(PL.B.id) ? `${PL_THING[PL.art.type].toLowerCase()} found here · climb straight up to leave` : `there is something to find here: follow the thread of light · climb straight up to leave`;
 }
 setTimeout(() => { if (window.__icarus) Object.assign(window.__icarus, { PL, plEnter, plOff, plH, plGround, plIsle, plTop, plGenStart, cosmosResume, PL_O, PL_TOP, PL_W }); }, 200);
@@ -46498,7 +46591,7 @@ setTimeout(() => xoHold(() => {
     const h = godById.hermes;
     spawnGod(h, MYKONOS.x, MYKONOS.z + 5, true, true); h.pinned = true; h.place = 'HERMES';
   }
-  if (resumed) $('newGame').classList.remove('hidden');
+  if (resumed && !GRW?.fresh) $('newGame').classList.remove('hidden');
   $('loading').classList.add('hidden');
   $('title').classList.remove('hidden');
   state = 'title';

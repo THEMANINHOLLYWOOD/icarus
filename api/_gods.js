@@ -367,8 +367,34 @@ export const HADES_STAGE = [
 
 export const VOICES = { hero: 'bIHbv24MWmeRgasZH58o', daedalus: 'pqHfZKP75CvOlQylNhV4', narrator: 'SAz9YHcvj6GT2YYXdXww' };
 
+// the people of the book (api/_saga.js): the plan has some twenty voices, so each of them borrows the one that suits
+const CAST = {
+  zeus: 'cronus typhon briareus',
+  hera: 'clio cassiopeia clytemnestra circe',
+  poseidon: 'priam bellerophon laocoon',
+  demeter: 'gaia baucis andromache anticlea danae',
+  athena: 'penelope iris thetis alcestis',
+  apollo: 'aeneas cadmus odysseus oedipus',
+  artemis: 'atalanta electra antigone daphne',
+  ares: 'achilles ajax eteocles antinous',
+  aphrodite: 'andromeda pandora nausicaa eris',
+  hephaestus: 'cyclops nessus philoctetes celaeno',
+  hermes: 'theseus iolaus eros telemachus helios pelops myrtilus',
+  dionysus: 'silenus augeas eurylochus eurystheus mortal',
+  hades: 'thanatos hector agamemnon aeetes',
+  prometheus: 'jason deucalion glaucus',
+  heracles: 'patroclus meleager orestes pirithous elpenor',
+  ariadne: 'helen medea calypso deianira',
+  orpheus: 'orion phemius narcissus aeolus',
+  persephone: 'psyche iphigenia echo io creusa',
+  charon: 'chiron tiresias aegeus molorchus phineus philemon',
+  narrator: 'hecate cassandra eurydice fury argo ino',
+};
+const BORROWS = Object.fromEntries(Object.entries(CAST).flatMap(([v, who]) => who.split(' ').map(w => [w, v])));
+
 export function voiceFor(id) {
   const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
   const known = own(VOICES, id) ? VOICES[id] : own(GODS, id) ? GODS[id].voice : own(OTHERS, id) ? OTHERS[id].voice : null;
+  if (!known && own(BORROWS, id)) return process.env[`VOICE_${id.toUpperCase()}`] || voiceFor(BORROWS[id]);
   return known ? process.env[`VOICE_${id.toUpperCase()}`] || known : null;
 }

@@ -49,13 +49,15 @@ the opening war, the waves of the dead, Talos, and the way out to the worlds of 
   `~/.cache/icarus-terrain`. A build is used once `world/greece/latest.json` names it (`--keep-latest`
   leaves that alone; `&gbuild=<name>` on the address tries another). The build tests the map and draws it
   into `world/greece/<build>/pictures/`. Every scale is a constant in `tools/terrain/config.py`.
+- From the first world it has the flight with his father (first of all for a new player; `&flight=off` leaves it out), the
+  Underworld under its sea, and the islands in the sky (their places are a list, `GR_ISLES`).
 - It opens on a war he plays (the Titans out of Tartarus, the gods as great birds, six fronts over ten hours of
   night) and goes on into the book *The Age of Gods and Heroes* played chapter by chapter, with choices that change
   the story (the saga: design in `docs/superpowers/specs/2026-12-02-saga-design.md`, what the characters say back in
   `api/_saga.js`). `&saga=reset` starts it again, `&saga=off` leaves it out, `/threads` shows what was chosen,
   `/memory` the chapters.
 - Its own files, loaded only there: `world/beasts.js` (the monsters' fights; `world/bodies.js` their bodies),
-  `world/book.js` (the chapters), `world/faiths.js` (the living worlds), `world/score.js` (the music; the pieces are in
+  `world/book.js` (the 57 chapters), `world/faiths.js` (the fourteen living worlds: their days, their people and what they say), `world/score.js` (the music; the pieces are in
   `music/score/`, made by `tools/score/`: `render.py all`, `render.py index`, then `check.py`). `index.html` hands them what
   they need in one place (section: the new world's own files) and goes on without any that is missing.
 - The worlds of the faiths, out in space, are open to everyone since 26 December 2026; `&faiths=off` shuts the ten living ones.
