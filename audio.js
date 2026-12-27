@@ -95,6 +95,7 @@ const ENDING = [
 export function createAudio() {
   let ctx = null, muted = false, quality = 'high', offline = false;
   let song = null;   // the soundtrack, once it has been started
+  let songK = 1, songKs = 1.2;   // how much of it is wanted while other music plays (songHold), and how fast it goes there
   const SCORE = false;   // the score that used to be generated when the soundtrack was not playing: off, for good
   let omen = null;   // a dark stretch of it, looped, for the night before the leap
   let echoSend = null, master, post, glue, limiter, muteGain, subF, reverb, revIn, echoIn, sfxBus, sfxWet, bigBus, subBus, uiBus, ambBus, airBus, worldBus, musicBus, voiceBus;
@@ -550,6 +551,7 @@ export function createAudio() {
   // from inside the game, at the leap: Safari, on a Mac, a phone or a headset, refused it there without a word, and what
   // played instead was the generated score. Now it is never stopped, only turned up and down, and asking for a place in
   // it — the bars before the first sung "Icarus", for the leap — moves it there.)
+  // (Since December 2026 the new world has a score of its own, world/score.js: while a cue of it plays, this one goes on running at nothing.)
   function songPlay() { if (!song) return; try { const pr = song.el.play(); if (pr && pr.catch) pr.catch(() => { song.blocked = true; }); } catch {} }
   function songKick() { if (song && song.on && song.el.paused) songPlay(); }
   function songStart(offset = -1) {
@@ -561,7 +563,7 @@ export function createAudio() {
         el.addEventListener('ended', () => { try { el.currentTime = 0; } catch {} songPlay(); }); }   // (a loop that some browser forgets is started again by hand)
       if (seek) { try { el.currentTime = Math.max(0, offset); } catch {} }
       song.on = true; if (el.paused) songPlay();
-      if (seek || !was) { g.cancelScheduledValues(now); g.setValueAtTime(0.0001, now); g.linearRampToValueAtTime(0.62, now + (offset > 1 ? 0.25 : 2.5)); }   // (cut in hard from the middle; fade in from the top)
+      if (seek || !was) { g.cancelScheduledValues(now); g.setValueAtTime(0.0001, now); g.linearRampToValueAtTime(0.62 * songK, now + (offset > 1 ? 0.25 : 2.5)); }   // (cut in hard from the middle; fade in from the top)
     } catch (e) { console.warn('song', e); song = null; }
   }
   // Before he has ever flown, the song is held back: only its darkest bars, looped, low and filtered, under the storm.
@@ -2143,7 +2145,7 @@ export function createAudio() {
     if (omen && omen.on && omen.src) { P(omen.g.gain, title ? 0.7 : talk ? 0.6 : dead ? 0.8 : 1.25, 1.5); P(omen.f.frequency, s.sub > 0.5 ? 500 : 2400, 0.5); }
     if (song && song.on) {
       const end = st === 'end';
-      P(song.g.gain, end ? 0 : (title ? 0.45 : dead ? 0.3 : realmUnder ? 0.5 : 0.62), end ? 2.5 : 1.2);   // (a conversation, a voice, a big moment: those are claims on the room now, below)
+      P(song.g.gain, end ? 0 : (title ? 0.45 : dead ? 0.3 : realmUnder ? 0.5 : 0.62) * songK, end ? 2.5 : songKs);   // (a conversation, a voice, a big moment: those are claims on the room now, below)
       P(song.f.frequency, s.sub > 0.5 ? 520 : realmUnder ? 2600 : dead ? 1400 : 20000, 0.5);   // muffled under water, darker below it
     }
     P(scoreGain.gain, !SCORE || silent || (song && song.on) || (omen && omen.on) ? 0 : presence, now < silenceUntil ? 0.25 : mode !== 'normal' ? 1.3 : presence > 0.5 ? 1.2 : 2.4);
@@ -2557,6 +2559,7 @@ export function createAudio() {
     },
     // (a bus by name, for a source of the game's own: 'music' | 'world' | 'amb' | 'air' | 'sfx' | 'wet' | 'big' | 'sub' | 'ui' | 'voice')
     bus(name) { return ctx ? ({ music: musicBus, world: worldBus, amb: ambBus, air: airBus, sfx: sfxBus, wet: sfxWet, big: bigBus, sub: subBus, ui: uiBus, voice: voiceBus })[name] || null : null; },
+    songHold(k = 1, secs = 1.2) { songK = clamp(+k || 0); songKs = clamp(+secs || 1.2, 0.05, 6); },   // (other music wants the room: 0 none of the soundtrack, 1 all of it; it is never stopped)
     update, sfx, sting, song: songStart, songPrep, songStop, omen: omenStart, omenStop, get songOn() { return !!(song && song.on); },
     get songTime() { return song && song.on && !song.el.paused && song.el.readyState >= 2 ? song.el.currentTime : -1; },   // (where the song really is, for whatever has to land on a word)
     get reverbIn() { return revIn; },
@@ -2605,7 +2608,7 @@ export function createAudio() {
     // ── the sound barrier: a boom, his own or anyone's (see sonic above for what o holds)
     sonic,
     _debug: () => ({ W, loops, master, glue, limiter, post, EM }),   // (tests only: the insides, to listen at each layer of the mix)
-    stats: () => ({ lean: LEAN.on, glitches: +(LEAN.glitch || 0).toFixed(2), live, made, intensity, mode, step: stepN, samples: Object.keys(samples), loops: Object.keys(loops), claims: [...claims.keys()], duck: duckV.slice(), turb: fl.turb, turn: fl.turn, brush: BR.amt || 0, emitters: EM.all.size, voices: EM.n, things: things.loops.size, g: fl.g, pull: fl.pull, trans: fl.trans, sup: SON.sup, hush: SON.hush }),
+    stats: () => ({ lean: LEAN.on, glitches: +(LEAN.glitch || 0).toFixed(2), live, made, intensity, mode, step: stepN, samples: Object.keys(samples), loops: Object.keys(loops), claims: [...claims.keys()], duck: duckV.slice(), turb: fl.turb, turn: fl.turn, brush: BR.amt || 0, emitters: EM.all.size, voices: EM.n, things: things.loops.size, g: fl.g, pull: fl.pull, trans: fl.trans, sup: SON.sup, hush: SON.hush, song: song ? +song.g.gain.value.toFixed(3) : null }),
   };
   return api;
 }
