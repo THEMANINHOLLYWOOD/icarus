@@ -98,7 +98,8 @@ export async function open({ base = new URL('./greece/', import.meta.url).href, 
     if (G.t[ix] !== PEND) return Promise.resolve(G.t[ix] !== undefined);
     if (busy.has(key)) return busy.get(key);
     S.asked++; flying++; const t0 = performance.now();
-    const p = get(`${root}L${L}/${i}_${j}.png`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then(async buf => {
+    const url = `${root}L${L}/${i}_${j}.png`, one = ms => get(url, globalThis.AbortSignal?.timeout ? { signal: AbortSignal.timeout(ms) } : undefined).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); });
+    const p = one(12000).catch(() => one(20000)).then(async buf => {   // (one that never answers is let go and asked for once more)
       const { w, h: hh, q } = await decodePNG(buf); if (w !== NS || hh !== NS) throw new Error('tile size');
       G.t[ix] = q; G.got++; S.landed++; S.bytes += buf.byteLength; S.ms += performance.now() - t0; if (L === 0) fineAt.set(ix, ++clock);
       if (onTile) try { onTile(L, ox + i * G.span, oz + j * G.span, ox + (i + 1) * G.span, oz + (j + 1) * G.span); } catch (e) { console.error(e); }
@@ -130,7 +131,8 @@ export async function open({ base = new URL('./greece/', import.meta.url).href, 
   const fine = (x0, z0, x1, z1) => { const G = lev[0], i0 = Math.max(0, Math.floor((x0 - ox) * G.inv)), i1 = Math.min(G.nx - 1, Math.floor((x1 - ox) * G.inv)), j0 = Math.max(0, Math.floor((z0 - oz) * G.inv)), j1 = Math.min(G.nz - 1, Math.floor((z1 - oz) * G.inv));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (G.t[j * G.nx + i] === PEND) return false; return true; };
   // before he is set down somewhere: the ground there, fine
-  const ready = (x, z, r = 2400) => Promise.all([...square(0, x, z, r, true), ...(top >= 2 ? square(2, x, z, 7000, true) : [])]).then(() => true);
+  // (never for longer than `most`: the coarse ground is always in hand, and the fine comes in under him when it comes. Waited for without end, a slow line left him in the dark)
+  const ready = (x, z, r = 2400, most = 7000) => Promise.race([Promise.all([...square(0, x, z, r, true), ...(top >= 2 ? square(2, x, z, 7000, true) : [])]).then(() => true), new Promise(ok => setTimeout(() => ok(false), most))]);
 
   // the coarsest level entire, before anything is asked of it
   await Promise.all((M.tiles[top] || []).map(k => { const [i, j] = k.split('_').map(Number); return fetchTile(top, i, j); }));

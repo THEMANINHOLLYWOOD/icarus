@@ -35,8 +35,10 @@ about a quarter less to download: `node tools/build.mjs <folder>` does that to a
 
 ### The new world (being built)
 
-All of Greece from real elevation, at mixed scales, is being built beside the world that is live. Add
-`?world=greece` to the address to open it; without that nothing is different. It holds Crete and the
+All of Greece from real elevation, at mixed scales, beside the first world. The title screen has a door to it
+(THE NEW WORLD) and a door back; so does the menu, and `?world=greece` on the address goes straight there. Inside it,
+`/doors` (or "all the doors" in the menu) lists everything it holds and goes to any of it. It keeps a save of its own,
+begun as a copy of the first world's, which is never written from there. It holds Crete and the
 islands, the mainland with Athens and Olympus on Parnitha, Knossos built full size, the places of the myths,
 the opening war, the waves of the dead, Talos, and the way out to the worlds of the faiths (see PLAYTEST.md).
 
@@ -52,7 +54,7 @@ the opening war, the waves of the dead, Talos, and the way out to the worlds of 
   the story (the saga: design in `docs/superpowers/specs/2026-12-02-saga-design.md`, what the characters say back in
   `api/_saga.js`). `&saga=reset` starts it again, `&saga=off` leaves it out, `/threads` shows what was chosen,
   `/memory` the chapters.
-- `&faiths` shows the living faiths' worlds in space, which wait for agreement before anyone else sees them.
+- The worlds of the faiths, out in space, are open to everyone since 26 December 2026; `&faiths=off` shuts the ten living ones.
 - A deployed copy must carry `world/` (the module and the built tiles) or the switch does nothing.
 - What the map is made from, and the credit that must ship with it, is in `DATA_SOURCES.md`.
 

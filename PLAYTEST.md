@@ -267,17 +267,26 @@ The new world now opens on a war he plays instead of the film (the film is still
 
 ## Counting (PostHog) (26 December)
 
-On its own branch (`Andress-MacBook-Pro/posthog`), not live until you say. Tested with everything it would send caught on this Mac and read; nothing has gone to PostHog yet.
+Live since 26 December. Tested with everything it would send caught on this Mac and read, then seen arriving in PostHog.
 
 - [ ] **What it sends:** came in (and how long the title took), started, prologue done, first flight, talked to a god (which god and for how long, never the words), met a god, chose a patron, under the sea, space, joined others, a match, died, the war's acts and missions, each thread tied (the game's own sentence), each memory lived, left (after how long, and how far), frames per second, the first few errors.
 - [ ] **What it never sends:** anything said or typed, names, the travel code, pairing codes, what follows the question mark in an address (but the game's own switches). No recording of a visit: this game writes chat, names and the travel code into its own picture. Nobody is identified; no profiles. Do Not Track and Global Privacy Control switch it off; in Europe nothing is kept on the device.
-- [ ] **To go live it needs:** the branch merged and deployed, and `POSTHOG_KEY` set on Vercel (production). Then a visit from a normal browser, and a look in PostHog for events with `$host` justkeepflying.com.
+
+## The doors (26 December)
+
+The title screen has a door to the new world and one back. Inside the new world, `/doors` (or "all the doors" in the menu) lists everything it holds. Tested without sound in a hidden browser, desktop and phone size.
+
+- [ ] **Every boss in the book used to win itself.** A slip in the code ended each fight on its first frame, so if you played a chapter before 26 December you never saw its monster fight. They now stand until they are beaten.
+- [ ] **Any chapter, any order:** THE BOOK OF THE HEROES lists all of them; none has to be earned first.
+- [ ] **The night can be left and gone back to:** the doors keep it at the hour you left it.
+- [ ] **The new world keeps your things now:** a save of its own, begun as a copy of the first world's. The first world's save is never touched from there.
 
 ## The worlds of the faiths (2 December)
 
 Out in space from the new world, the nearest worlds that can be lived on each have a people and a faith: its house of worship (church, mosque, mandir, stupa, synagogue, gurdwara, Taoist temple, Shinto shrine, Jain temple, fire temple), its people round it, and one line from its own texts as you arrive. Beside them the old pantheons: the Norse hall and its ash, a pyramid, the Aztec great temple, a ziggurat. Tested by landing on each in a hidden browser and looking at pictures.
 
-- [ ] **The living faiths need your word before anyone sees them.** They only appear with `&faiths` on the address. Rules kept: no figure of God anywhere, no figure of a prophet, no voice speaking for any God. Look at each and say which to keep, change or drop.
+- [ ] **Open to everyone since 26 December** (you said to push what was hidden live). Rules kept: no figure of God anywhere, no figure of a prophet, no voice speaking for any God. Look at each and say which to keep, change or drop; `&faiths=off` shuts the ten living ones.
+- [ ] **To reach one quickly:** in the new world say `/doors`, then THE WORLDS OF THE FAITHS.
 - [ ] **The old pantheons** are there for anyone who reaches space from the new world.
 - [ ] **Not done:** the people stand still and do not talk; each world has one house, built ahead of where you land; nothing to do there yet but find it.
 
